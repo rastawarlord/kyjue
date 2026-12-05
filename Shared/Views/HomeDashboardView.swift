@@ -1,10 +1,14 @@
 import SwiftUI
 import SwiftData
 import Charts
+import OSLog
 
-/// Kyjue home page: summary numbers and cards for status, flow, due dates, epics, and activity.
+/// Kyjue home page: summary numbers and cards for status, flow, types, activity, and epics.
 struct HomeDashboardView: View {
+    @Environment(\.modelContext) private var modelContext
     let project: Project
+    /// True when the description editor is open. A blank description stays hidden unless this is on.
+    @State private var showDescriptionEditor = false
 
     private var items: [WorkItem] { project.items }
 
@@ -15,6 +19,7 @@ struct HomeDashboardView: View {
         return items.filter { ($0.resolutionDate ?? .distantPast) >= weekStart }.count
     }
 
+    /// Items due within two weeks. Used by the "Due soon" tile.
     private var dueSoon: [WorkItem] {
         let horizon = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
         return items
@@ -32,6 +37,8 @@ struct HomeDashboardView: View {
             .prefix(8)
             .map { $0 }
     }
+
+    private static let homeLog = Logger(subsystem: "org.kyjue", category: "home")
 
     private var statusCounts: [StatusSlice] {
         WorkItemStatus.allCases.map { status in
@@ -70,11 +77,10 @@ struct HomeDashboardView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16)], spacing: 16) {
                     card("Status Overview") { statusChart }
                     card("Created vs Resolved (8 weeks)") { flowChart }
-                    card("Work by Type") { typeChart }
-                    card("Due in the Next 14 Days") { dueList }
-                    card("Epic Progress") { epicList }
-                    card("Recent Activity") { activityList }
+                    card("Work Items Types") { typeChart }
+                    activityCard
                 }
+                epicCard
             }
             .padding(24)
         }
@@ -83,20 +89,53 @@ struct HomeDashboardView: View {
 
     // MARK: - Header and stats
 
+    /// The project name and an optional description. Both are editable by any signed-in user.
+    /// A blank description shows nothing below the title; the pencil opens the description field.
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(project.name)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                CommittedTextField(title: "Project name", value: project.name) { value in
+                    saveProjectChange { project.name = value }
+                }
                 .font(Appearance.base(.largeTitle).bold())
-            Text(project.projectDescription.isEmpty ? "Project \(project.key)" : project.projectDescription)
+                .textFieldStyle(.plain)
+                if project.projectDescription.isEmpty && !showDescriptionEditor {
+                    Button {
+                        showDescriptionEditor = true
+                    } label: {
+                        Image(systemName: "pencil")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Add a description")
+                }
+            }
+            if !project.projectDescription.isEmpty || showDescriptionEditor {
+                CommittedTextField(title: "Description", value: project.projectDescription, axis: .vertical, allowEmpty: true) { value in
+                    saveProjectChange { project.projectDescription = value }
+                    if value.isEmpty { showDescriptionEditor = false }
+                }
                 .foregroundStyle(.secondary)
+                .textFieldStyle(.plain)
+            }
+        }
+    }
+
+    /// Saves a project edit and logs the failure instead of silently dropping it.
+    private func saveProjectChange(_ change: () -> Void) {
+        change()
+        do {
+            try modelContext.save()
+        } catch {
+            Self.homeLog.error("Could not save project change: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     private var statTiles: some View {
         HStack(spacing: 16) {
-            StatTile(title: "Total items", value: "\(items.count)", symbol: "tray.full", tint: KyjuePalette.blue)
-            StatTile(title: "Open", value: "\(openCount)", symbol: "circle.dashed", tint: KyjuePalette.amber)
-            StatTile(title: "Done this week", value: "\(doneThisWeekCount)", symbol: "checkmark.circle", tint: KyjuePalette.green)
+            StatTile(title: "Total Tickets", value: "\(items.count)", symbol: "tray.full", tint: KyjuePalette.blue)
+            StatTile(title: "Open Tickets", value: "\(openCount)", symbol: "circle.dashed", tint: KyjuePalette.amber)
+            StatTile(title: "Completed Tickets", value: "\(doneThisWeekCount)", symbol: "checkmark.circle", tint: KyjuePalette.green)
             StatTile(title: "Due soon", value: "\(dueSoon.count)", symbol: "calendar.badge.clock", tint: KyjuePalette.orange)
         }
     }
@@ -175,28 +214,6 @@ struct HomeDashboardView: View {
         .frame(height: max(120, CGFloat(typeCounts.count) * 32))
     }
 
-    private var dueList: some View {
-        Group {
-            if dueSoon.isEmpty {
-                Text("Nothing due in the next two weeks.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(dueSoon.prefix(6)) { item in
-                    HStack {
-                        Text(item.itemKey)
-                            .font(Appearance.base(.caption).monospaced())
-                            .foregroundStyle(.secondary)
-                        Text(item.summary).lineLimit(1)
-                        Spacer()
-                        Text((item.dueDate ?? .now).formatted(date: .abbreviated, time: .omitted))
-                            .font(Appearance.base(.caption))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
     private var epicList: some View {
         Group {
             if epics.isEmpty {
@@ -215,22 +232,75 @@ struct HomeDashboardView: View {
         }
     }
 
-    private var activityList: some View {
-        Group {
-            if recentActivity.isEmpty {
-                Text("No activity yet.").foregroundStyle(.secondary)
-            } else {
+    /// Full-width card for epic progress.
+    private var epicCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Epic Progress")
+                .font(Appearance.base(.headline))
+            epicList
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
+    }
+
+    /// Recent activity as a table: when, ticket, who, and what changed.
+    private var activityCard: some View {
+        VStack(spacing: 12) {
+            Text("Recent Activity")
+                .font(Appearance.base(.title3).bold())
+                .foregroundStyle(Color.yellow)
+                .frame(maxWidth: .infinity, alignment: .center)
+            activityTable
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
+    }
+
+    @ViewBuilder
+    private var activityTable: some View {
+        if recentActivity.isEmpty {
+            Text("No activity yet.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+        } else {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow {
+                    activityHeader("When")
+                    activityHeader("Ticket")
+                    activityHeader("Who")
+                    activityHeader("What changed")
+                }
+                GridRow { Divider().gridCellColumns(4) }
                 ForEach(recentActivity) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.sentence)
-                            .font(Appearance.base(.subheadline))
+                    GridRow(alignment: .firstTextBaseline) {
                         Text(entry.timestamp.formatted(.relative(presentation: .named)))
                             .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
+                        Text(entry.item?.itemKey ?? "—")
+                            .font(Appearance.base(.caption).monospaced())
+                        Text(entry.author)
+                            .font(Appearance.base(.caption))
+                        Text(Self.changeText(for: entry))
+                            .font(Appearance.base(.caption))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
+    }
+
+    /// What happened, without the author (the Who column already shows it).
+    static func changeText(for entry: ActivityLog) -> String {
+        if entry.field == "Created" { return "Created \(entry.newValue)" }
+        return "\(entry.field): \(entry.oldValue) → \(entry.newValue)"
+    }
+
+    private func activityHeader(_ title: String) -> some View {
+        Text(title)
+            .font(Appearance.base(.caption).bold())
+            .foregroundStyle(.secondary)
     }
 }
 
