@@ -314,7 +314,7 @@ struct KanbanBoardView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(statusTint(status))
+                    .fill(status.tint)
                     .frame(width: 8, height: 8)
                 Text(status.description.uppercased())
                     .font(Appearance.base(.caption).bold())
@@ -330,7 +330,7 @@ struct KanbanBoardView: View {
             }
             .padding(.horizontal, 12)
             Capsule()
-                .fill(overLimit ? KyjuePalette.red : statusTint(status).opacity(0.5))
+                .fill(overLimit ? KyjuePalette.red : status.tint.opacity(0.5))
                 .frame(height: 3)
         }
         .frame(width: columnWidth, alignment: .leading)
@@ -427,16 +427,6 @@ struct KanbanBoardView: View {
             return handleDrop(ids, to: status)
         } isTargeted: { isTargeted in
             if isTargeted { targetedCell = key } else if targetedCell == key { targetedCell = nil }
-        }
-    }
-
-    private func statusTint(_ status: WorkItemStatus) -> Color {
-        switch status {
-        case .todo: KyjuePalette.slate
-        case .blocked: KyjuePalette.red
-        case .inProgress: KyjuePalette.blue
-        case .review: KyjuePalette.violet
-        case .done: KyjuePalette.green
         }
     }
 

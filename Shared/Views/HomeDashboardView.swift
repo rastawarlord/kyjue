@@ -298,11 +298,11 @@ struct HomeDashboardView: View {
             .foregroundStyle(by: .value("Status", slice.status.description))
         }
         .chartForegroundStyleScale([
-            WorkItemStatus.todo.description: KyjuePalette.slate,
-            WorkItemStatus.blocked.description: KyjuePalette.red,
-            WorkItemStatus.inProgress.description: KyjuePalette.blue,
-            WorkItemStatus.review.description: KyjuePalette.violet,
-            WorkItemStatus.done.description: KyjuePalette.green
+            WorkItemStatus.todo.description: WorkItemStatus.todo.tint,
+            WorkItemStatus.blocked.description: WorkItemStatus.blocked.tint,
+            WorkItemStatus.inProgress.description: WorkItemStatus.inProgress.tint,
+            WorkItemStatus.review.description: WorkItemStatus.review.tint,
+            WorkItemStatus.done.description: WorkItemStatus.done.tint
         ])
         .frame(height: 180)
     }

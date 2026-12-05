@@ -88,6 +88,8 @@ struct WorkItemListView: View {
             }
         }
         .groupedListStyle()
+        .scrollContentBackground(.hidden)
+        .background(Color.appGroupedBackground)
         .searchable(text: $searchText, prompt: "Search key, summary, or labels")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -173,8 +175,8 @@ struct WorkItemListView: View {
         .font(Appearance.base(.subheadline))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Capsule().fill(active ? Appearance.accent.opacity(0.2) : Color.appFill))
-        .foregroundStyle(active ? Appearance.accent : Color.primary)
+        .background(Capsule().fill(active ? KyjuePalette.blue.opacity(0.18) : Color.appFill))
+        .foregroundStyle(active ? KyjuePalette.blue : Color.primary)
     }
 
     private func delete(at offsets: IndexSet) {

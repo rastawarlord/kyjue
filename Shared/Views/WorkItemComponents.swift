@@ -7,17 +7,7 @@ struct PriorityBadge: View {
         Label(priority.description, systemImage: "arrow.up")
             .font(Appearance.base(.caption2).weight(.semibold))
             .labelStyle(.titleAndIcon)
-            .foregroundStyle(color)
-    }
-
-    private var color: Color {
-        switch priority {
-        case .highest: .red
-        case .high: .orange
-        case .medium: .yellow
-        case .low: .blue
-        case .lowest: .gray
-        }
+            .foregroundStyle(priority.tint)
     }
 }
 
@@ -29,49 +19,49 @@ struct StatusBadge: View {
             .font(Appearance.base(.caption2).weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.18)))
-            .foregroundStyle(color)
-    }
-
-    private var color: Color {
-        switch status {
-        case .todo: .gray
-        case .blocked: .red
-        case .inProgress: .blue
-        case .review: KyjuePalette.violet
-        case .done: .green
-        }
+            .background(Capsule().fill(status.tint.opacity(0.18)))
+            .foregroundStyle(status.tint)
     }
 }
 
+/// One line per work item: type, key, summary, status, priority, sprint, assignee.
+/// Single lines let a long backlog fit on screen; the summary is the only column that shrinks.
 struct WorkItemRow: View {
     let item: WorkItem
 
+    private var assigneeText: String {
+        let name = item.assignee.trimmed
+        return name.isEmpty ? "Unassigned" : name
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 10) {
             Image(systemName: item.type.symbolName)
                 .foregroundStyle(.secondary)
-                .frame(width: 22)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.itemKey)
-                    .font(Appearance.base(.caption).monospaced())
-                    .foregroundStyle(.secondary)
-                Text(item.summary)
-                    .font(Appearance.base(.body))
-                    .lineLimit(2)
-                HStack(spacing: 8) {
-                    StatusBadge(status: item.status)
-                    PriorityBadge(priority: item.priority)
-                    if !item.labels.isEmpty {
-                        Text(item.labels.joined(separator: ", "))
-                            .font(Appearance.base(.caption2))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-            }
+                .frame(width: 20)
+                .accessibilityLabel(item.type.description)
+            Text(item.itemKey)
+                .font(Appearance.base(.caption).monospaced())
+                .foregroundStyle(.secondary)
+                .frame(width: 84, alignment: .leading)
+            Text(item.summary)
+                .font(Appearance.base(.body))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            StatusBadge(status: item.status)
+            PriorityBadge(priority: item.priority)
+            Text(item.sprint?.name ?? "Backlog")
+                .font(Appearance.base(.caption))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 120, alignment: .leading)
+            Text(assigneeText)
+                .font(Appearance.base(.caption))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 130, alignment: .leading)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 }
 
@@ -93,16 +83,6 @@ struct ChildProgressBar: View {
 struct BoardCard: View {
     let item: WorkItem
 
-    private var priorityColor: Color {
-        switch item.priority {
-        case .highest: KyjuePalette.red
-        case .high: KyjuePalette.orange
-        case .medium: KyjuePalette.amber
-        case .low: KyjuePalette.cyan
-        case .lowest: KyjuePalette.slate
-        }
-    }
-
     private var initials: String {
         let parts = item.assignee.trimmed.split(separator: " ")
         let letters = parts.prefix(2).compactMap { $0.first }
@@ -112,7 +92,7 @@ struct BoardCard: View {
     var body: some View {
         HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(priorityColor)
+                .fill(item.priority.tint)
                 .frame(width: 4)
 
             VStack(alignment: .leading, spacing: 8) {

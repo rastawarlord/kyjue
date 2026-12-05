@@ -12,3 +12,29 @@ enum KyjuePalette {
     static let violet = Color(red: 0.49, green: 0.36, blue: 0.86)
     static let slate = Color(red: 0.50, green: 0.55, blue: 0.62)
 }
+
+extension WorkItemStatus {
+    /// The status color shared by the Kanban board, Backlog, and Home chart.
+    var tint: Color {
+        switch self {
+        case .todo: KyjuePalette.slate
+        case .blocked: KyjuePalette.red
+        case .inProgress: KyjuePalette.blue
+        case .review: KyjuePalette.violet
+        case .done: KyjuePalette.green
+        }
+    }
+}
+
+extension WorkItemPriority {
+    /// The priority color shared by the Kanban board cards and Backlog.
+    var tint: Color {
+        switch self {
+        case .highest: KyjuePalette.red
+        case .high: KyjuePalette.orange
+        case .medium: KyjuePalette.amber
+        case .low: KyjuePalette.cyan
+        case .lowest: KyjuePalette.slate
+        }
+    }
+}
