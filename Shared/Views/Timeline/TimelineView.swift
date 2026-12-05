@@ -429,7 +429,7 @@ struct TimelineView: View {
                     .font(Appearance.base(.caption).monospaced())
                     .foregroundStyle(.secondary)
                 Text(item.summary)
-                    .font(Appearance.base(.headline))
+                    .font(Appearance.base(.headline).bold())
                     .lineLimit(1)
             }
             .frame(width: 240, alignment: .leading)

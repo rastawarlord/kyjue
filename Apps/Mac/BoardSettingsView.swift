@@ -62,7 +62,7 @@ struct BoardSettingsView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(style.title)
-                    .font(Appearance.base(.headline))
+                    .font(Appearance.base(.headline).bold())
                 Spacer()
                 Text("Column \(Int(width)) pt · \(fits ? "All 5 columns fit" : "Scrolls sideways")")
                     .font(Appearance.base(.caption))

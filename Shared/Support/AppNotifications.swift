@@ -24,8 +24,6 @@ enum KyjueSettingsKey {
     static let boardTitle = "kyjue.boardTitle"
     static let selectedProjectID = "kyjue.selectedProjectID"
     static let appearance = "kyjue.appearance"
-    /// Home → Recent Activity title color as "#RRGGBB". The title size is per account (AppUser.cardTitleSize).
-    static let homeActivityTitleColor = "kyjue.home.activityTitleColor"
 }
 
 /// An action from the Item menu, applied to one work item by the main view.

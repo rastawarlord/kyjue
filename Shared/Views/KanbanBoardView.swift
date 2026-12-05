@@ -224,7 +224,7 @@ struct KanbanBoardView: View {
             let progress = SprintService.progress(of: sprint)
             HStack(spacing: 16) {
                 Label(sprint.name, systemImage: "flag.fill")
-                    .font(Appearance.base(.callout).weight(.semibold))
+                    .font(Appearance.base(.callout).weight(.bold))
                     .foregroundStyle(KyjuePalette.violet)
                 Text("\(sprint.startDate.formatted(date: .abbreviated, time: .omitted)) – \(sprint.endDate.formatted(date: .abbreviated, time: .omitted))")
                     .font(Appearance.base(.caption))
@@ -366,7 +366,7 @@ struct KanbanBoardView: View {
                 Image(systemName: lane.symbol)
                     .foregroundStyle(lane.tint)
                 Text(lane.title)
-                    .font(Appearance.base(.callout).weight(.semibold))
+                    .font(Appearance.base(.callout).weight(.bold))
                     .lineLimit(1)
                 Text("\(lane.items.count) \(lane.items.count == 1 ? "item" : "items")")
                     .font(Appearance.base(.caption))

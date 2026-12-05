@@ -30,7 +30,7 @@ struct EpicsView: View {
                             StatusBadge(status: epic.status)
                         }
                         Text(epic.summary)
-                            .font(Appearance.base(.headline))
+                            .font(Appearance.base(.headline).bold())
                         ChildProgressBar(done: epic.childProgress.done, total: epic.childProgress.total)
                     }
                     .padding(.vertical, 4)

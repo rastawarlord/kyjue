@@ -9,7 +9,6 @@ struct HomeDashboardView: View {
     let project: Project
     /// True when the description editor is open. A blank description stays hidden unless this is on.
     @State private var showDescriptionEditor = false
-    @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
 
     private var items: [WorkItem] { project.items }
 
@@ -274,7 +273,7 @@ struct HomeDashboardView: View {
         return HomeCardFrame(
             id: id,
             titleSize: CGFloat(cardTitleSize) * scale,
-            titleColor: isActivity ? HomeTitleStyle.color(from: activityColorHex) : .primary,
+            titleColor: .primary,
             centerTitle: isActivity,
             onAction: { apply($0, to: id) }
         ) {

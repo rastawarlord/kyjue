@@ -18,8 +18,7 @@ enum AppSettingsBackup {
         KyjueSettingsKey.timelineScale,
         KyjueSettingsKey.boardTitle,
         KyjueSettingsKey.selectedProjectID,
-        KyjueSettingsKey.lastUsername,
-        KyjueSettingsKey.homeActivityTitleColor
+        KyjueSettingsKey.lastUsername
     ]
 
     /// On/off settings.

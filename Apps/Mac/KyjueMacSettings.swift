@@ -167,7 +167,7 @@ struct KyjueMacSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Accounts")
-                    .font(Appearance.base(.headline))
+                    .font(Appearance.base(.headline).bold())
                 Spacer()
                 Button("Add Account…", systemImage: "person.badge.plus") { showingNewAccount = true }
             }

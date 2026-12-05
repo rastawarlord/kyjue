@@ -5,19 +5,8 @@ import AppKit
 struct AppearanceSettingsView: View {
     @Bindable private var store = AppearanceStore.shared
 
-    @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
-
     var body: some View {
         Form {
-            Section {
-                ColorPicker("Recent Activity title color", selection: activityColor, supportsOpacity: false)
-                Text("Color of the Recent Activity title on Home. Card title size is set per account in Settings → General.")
-                    .font(Appearance.base(.caption))
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Home")
-            }
-
             Section {
                 Toggle("Start in dark mode", isOn: $store.startsInDarkMode)
             } header: {
@@ -154,21 +143,9 @@ extension RGBColor {
     }
 }
 
-// MARK: - Home title bindings
-
-extension AppearanceSettingsView {
-    private var activityColor: Binding<Color> {
-        Binding(
-            get: { HomeTitleStyle.color(from: activityColorHex) },
-            set: { activityColorHex = RGBColor(nsColor: $0).hexString }
-        )
-    }
-}
-
-/// Home title style. The card title size is per account; the Recent Activity color is per Mac.
+/// Home title style. The card title size is saved per account.
 enum HomeTitleStyle {
     static let defaultSize: Double = 20
-    static let defaultColorHex = "#FFCC00"
     /// Card titles may be between these sizes, in points.
     static let sizeRange: ClosedRange<Double> = 14...36
 
@@ -176,7 +153,4 @@ enum HomeTitleStyle {
         min(max(value, sizeRange.lowerBound), sizeRange.upperBound)
     }
 
-    static func color(from hex: String) -> Color {
-        RGBColor(hexText: hex)?.color ?? RGBColor(hexText: defaultColorHex)?.color ?? .yellow
-    }
 }
