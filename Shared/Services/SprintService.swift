@@ -45,6 +45,7 @@ enum SprintService {
         var next: Sprint?
         if let project = sprint.project, let program = sprint.program, sprintEnd(from: tomorrow) <= program.endDate {
             let created = Sprint(name: nextSprintName(in: project), startDate: tomorrow, lengthDays: SprintCadence.sprintLengthDays)
+            created.state = .future
             context.insert(created)
             created.project = project
             created.program = program
@@ -63,11 +64,18 @@ enum SprintService {
     }
 
     /// Closes any active sprint whose end date has passed, which rolls its work forward.
+    /// Then starts any future sprint whose start date has arrived and that has no active sprint beside it.
     static func advance(_ project: Project, context: ModelContext, now: Date = .now) {
         var closed = 0
         while let overdue = project.sprints.first(where: { $0.state == .active && $0.endDate <= now }), closed < 200 {
             complete(overdue, context: context, now: now)
             closed += 1
+        }
+        guard activeSprint(in: project) == nil else { return }
+        if let due = project.sprints
+            .filter({ $0.state == .future && $0.startDate <= now })
+            .min(by: { $0.startDate < $1.startDate }) {
+            due.state = .active
         }
     }
 

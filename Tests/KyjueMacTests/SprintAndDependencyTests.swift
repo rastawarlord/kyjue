@@ -8,7 +8,7 @@ final class SprintAndDependencyTests: XCTestCase {
 
     /// A fresh store and project for each test, built on the main actor.
     private func makeFixture() throws -> (ModelContext, Project) {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         UserDefaults.standard.removeObject(forKey: "kyjue.currentUser")
         return (context, project)
@@ -32,7 +32,7 @@ final class SprintAndDependencyTests: XCTestCase {
         let sprint = SprintService.startTwoWeekSprint(in: project, context: context, now: now)
         XCTAssertEqual(sprint.state, .active)
         XCTAssertEqual(sprint.name, "Sprint 1")
-        XCTAssertEqual(sprint.endDate, TestSupport.day(14, from: now))
+        XCTAssertEqual(sprint.endDate, TestSupport.day(14, from: Calendar.current.startOfDay(for: now)), "A sprint starts at the start of its first day.")
         XCTAssertNotNil(sprint.program)
         XCTAssertEqual(SprintService.activeSprint(in: project)?.id, sprint.id)
     }
