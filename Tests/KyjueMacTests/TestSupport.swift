@@ -5,6 +5,17 @@ import SwiftData
 /// Shared helpers for the unit tests: an in-memory store, a throwaway folder, and an isolated UserDefaults suite.
 @MainActor
 enum TestSupport {
+    /// Containers must stay alive while their contexts are used, or SwiftData traps on the first insert.
+    /// Tests keep each container here until the test process exits.
+    private static var retainedContainers: [ModelContainer] = []
+
+    /// A context on a fresh in-memory store. The store is kept alive for the rest of the test run.
+    static func makeContext() throws -> ModelContext {
+        let container = try makeContainer()
+        retainedContainers.append(container)
+        return container.mainContext
+    }
+
     static func makeContainer() throws -> ModelContainer {
         let schema = Schema([
             Project.self, WorkItem.self, ItemComment.self, ActivityLog.self,

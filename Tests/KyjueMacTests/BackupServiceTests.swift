@@ -21,7 +21,7 @@ final class BackupServiceTests: XCTestCase {
     // MARK: - Round trip
 
     func testBackupRoundTripRestoresItemsCommentsLinksAndSprintMembership() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: source)
         let blocker = WorkItemService.createItem(in: project, type: .task, summary: "Write schema", context: source)
         let blocked = WorkItemService.createItem(in: project, type: .task, summary: "Ship migration", context: source)
@@ -34,7 +34,7 @@ final class BackupServiceTests: XCTestCase {
         defaults.set("wide", forKey: KyjueSettingsKey.boardWidthStyle)
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults, now: TestSupport.referenceDay)
 
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         let report = try BackupService.restore(
             from: url, options: RestoreOptions(), context: target,
             defaults: TestSupport.makeDefaults(), reloadAppearance: false
@@ -52,13 +52,13 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testBackupRestoresProjectNumberingSoNewItemsDoNotReuseKeys() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: source)
         _ = WorkItemService.createItem(in: project, type: .task, summary: "One", context: source)
         _ = WorkItemService.createItem(in: project, type: .task, summary: "Two", context: source)
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)
 
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         _ = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         let restored = try XCTUnwrap(target.fetch(FetchDescriptor<Project>()).first)
         let next = WorkItemService.createItem(in: restored, type: .task, summary: "Three", context: target)
@@ -69,7 +69,7 @@ final class BackupServiceTests: XCTestCase {
 
     func testRestoreKeepsOriginalNameWhenKeyIsFree() throws {
         let url = try writeSingleProjectBackup(name: "Alpha", key: "ALP")
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         let report = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.projects, ["Alpha"])
         XCTAssertTrue(report.copies.isEmpty)
@@ -77,7 +77,7 @@ final class BackupServiceTests: XCTestCase {
 
     func testRestoreAddsRestoredCopyWhenKeyAlreadyExists() throws {
         let url = try writeSingleProjectBackup(name: "Alpha", key: "ALP")
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         _ = TestSupport.makeProject(in: target, name: "Existing", key: "ALP")
         let report = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.projects, ["Alpha (restored)"])
@@ -87,7 +87,7 @@ final class BackupServiceTests: XCTestCase {
 
     func testRestoreAsCopiesAlwaysAddsRestoredNameEvenWhenKeyIsFree() throws {
         let url = try writeSingleProjectBackup(name: "Alpha", key: "ALP")
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         let report = try BackupService.restore(from: url, options: RestoreOptions(keepOriginalNames: false), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.projects, ["Alpha (restored)"])
     }
@@ -95,7 +95,7 @@ final class BackupServiceTests: XCTestCase {
     // MARK: - Settings
 
     func testRestoreWritesSavedSettingsAndRemapsSelectedProjectToNewID() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: source)
         try source.save()
         defaults.set("wide", forKey: KyjueSettingsKey.boardWidthStyle)
@@ -103,7 +103,7 @@ final class BackupServiceTests: XCTestCase {
         defaults.set(project.id.uuidString, forKey: KyjueSettingsKey.selectedProjectID)
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)
 
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         let restoredDefaults = TestSupport.makeDefaults()
         let report = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: restoredDefaults, reloadAppearance: false)
         let restoredProject = try XCTUnwrap(target.fetch(FetchDescriptor<Project>()).first)
@@ -115,7 +115,7 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testRestoreLeavesSettingsAloneWhenOptionIsOff() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         _ = TestSupport.makeProject(in: source)
         try source.save()
         defaults.set("wide", forKey: KyjueSettingsKey.boardWidthStyle)
@@ -123,13 +123,13 @@ final class BackupServiceTests: XCTestCase {
 
         let untouched = TestSupport.makeDefaults()
         untouched.set("compact", forKey: KyjueSettingsKey.boardWidthStyle)
-        let report = try BackupService.restore(from: url, options: RestoreOptions(restoreSettings: false), context: try TestSupport.makeContainer().mainContext, defaults: untouched, reloadAppearance: false)
+        let report = try BackupService.restore(from: url, options: RestoreOptions(restoreSettings: false), context: try TestSupport.makeContext(), defaults: untouched, reloadAppearance: false)
         XCTAssertFalse(report.settingsRestored)
         XCTAssertEqual(untouched.string(forKey: KyjueSettingsKey.boardWidthStyle), "compact")
     }
 
     func testBackupWithSettingsOffOmitsSettingsBlock() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         _ = TestSupport.makeProject(in: source)
         try source.save()
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(includeSettings: false), defaults: defaults)
@@ -140,7 +140,7 @@ final class BackupServiceTests: XCTestCase {
     // MARK: - Contents and safety
 
     func testBackupFileNeverContainsPasswordHashSaltOrAgentToken() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let admin = try AuthService.createAccount(username: "owner", displayName: "Owner", role: .administrator, secret: "long-enough-pass", confirmation: "long-enough-pass", by: nil, context: source)
         XCTAssertFalse(admin.passwordHash.isEmpty)
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)
@@ -152,16 +152,16 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testRestoreReportsAccountsThatNeedToBeCreatedAgain() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         _ = try AuthService.createAccount(username: "owner", displayName: "Owner", role: .administrator, secret: "long-enough-pass", confirmation: "long-enough-pass", by: nil, context: source)
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)
-        let report = try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContainer().mainContext, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
+        let report = try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContext(), defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.accountsNotRestored, ["owner"])
         XCTAssertTrue(report.summary.contains("Create them again"))
     }
 
     func testBackupOptionsCanLeaveOutCommentsAndHistory() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: source)
         let item = WorkItemService.createItem(in: project, type: .task, summary: "Noisy", context: source)
         WorkItemService.addComment("A comment", to: item, context: source)
@@ -172,7 +172,7 @@ final class BackupServiceTests: XCTestCase {
     }
 
     func testSelectedProjectScopeBacksUpOnlyThatProject() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         let alpha = TestSupport.makeProject(in: source, name: "Alpha", key: "ALP")
         _ = TestSupport.makeProject(in: source, name: "Beta", key: "BET")
         let url = try BackupService.makeBackup(context: source, selected: alpha, options: BackupOptions(scope: .selectedProject), defaults: defaults)
@@ -194,7 +194,7 @@ final class BackupServiceTests: XCTestCase {
         """
         let url = folder.appending(path: "kyjue-backup-v1.json")
         try json.write(to: url, atomically: true, encoding: .utf8)
-        let target = try TestSupport.makeContainer().mainContext
+        let target = try TestSupport.makeContext()
         let report = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.projects, ["Old"])
         XCTAssertFalse(report.settingsRestored)
@@ -205,7 +205,7 @@ final class BackupServiceTests: XCTestCase {
     func testRestoreRejectsFileThatIsNotAKyjueBackup() throws {
         let url = folder.appending(path: "other.json")
         try #"{"format":"something-else","version":2,"createdAt":"2026-03-02T09:00:00Z","projects":[],"users":[]}"#.write(to: url, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContainer().mainContext, defaults: TestSupport.makeDefaults(), reloadAppearance: false)) { error in
+        XCTAssertThrowsError(try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContext(), defaults: TestSupport.makeDefaults(), reloadAppearance: false)) { error in
             XCTAssertEqual(error as? AdminError, .unsupportedBackup)
         }
     }
@@ -213,13 +213,13 @@ final class BackupServiceTests: XCTestCase {
     func testRestoreRejectsBackupFromANewerVersion() throws {
         let url = folder.appending(path: "future.json")
         try #"{"format":"kyjue-backup","version":99,"createdAt":"2026-03-02T09:00:00Z","projects":[],"users":[]}"#.write(to: url, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContainer().mainContext, defaults: TestSupport.makeDefaults(), reloadAppearance: false))
+        XCTAssertThrowsError(try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContext(), defaults: TestSupport.makeDefaults(), reloadAppearance: false))
     }
 
     // MARK: - Retention
 
     func testPruneKeepsOnlyTheNewestBackups() throws {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         _ = TestSupport.makeProject(in: source)
         for offset in 0..<4 {
             _ = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(keepLatest: 10), defaults: defaults, now: TestSupport.day(offset))
@@ -239,7 +239,7 @@ final class BackupServiceTests: XCTestCase {
     // MARK: - Helpers
 
     private func writeSingleProjectBackup(name: String, key: String) throws -> URL {
-        let source = try TestSupport.makeContainer().mainContext
+        let source = try TestSupport.makeContext()
         _ = TestSupport.makeProject(in: source, name: name, key: key)
         try source.save()
         return try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)

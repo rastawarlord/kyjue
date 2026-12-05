@@ -7,14 +7,14 @@ final class AuthServiceTests: XCTestCase {
     private let strongPassword = "correct horse battery"
 
     func testFirstAccountMustBeAnAdministrator() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         XCTAssertThrowsError(try AuthService.createAccount(username: "first", displayName: "", role: .user, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)) { error in
             XCTAssertEqual(error as? AuthService.AuthError, .notAllowed)
         }
     }
 
     func testFirstAccountCanBeCreatedWithoutSignedInActor() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         XCTAssertFalse(AuthService.hasAccounts(in: context))
         let admin = try AuthService.createAccount(username: "Owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         XCTAssertEqual(admin.username, "owner", "Usernames are stored lowercase.")
@@ -23,7 +23,7 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testOnlyAnAdministratorCanCreateLaterAccounts() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let admin = try AuthService.createAccount(username: "owner", displayName: "Owner", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         let user = try AuthService.createAccount(username: "pat", displayName: "Pat", role: .user, secret: strongPassword, confirmation: strongPassword, by: admin, context: context)
         XCTAssertThrowsError(try AuthService.createAccount(username: "sam", displayName: "", role: .user, secret: strongPassword, confirmation: strongPassword, by: user, context: context)) { error in
@@ -39,14 +39,14 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testMismatchedConfirmationIsRefused() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         XCTAssertThrowsError(try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: "different", by: nil, context: context)) { error in
             XCTAssertEqual(error as? AuthService.AuthError, .secretsDoNotMatch)
         }
     }
 
     func testPasswordsShorterThanEightCharactersAreRefusedAndAgentTokensNeedSixteen() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         XCTAssertThrowsError(try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: "1234567", confirmation: "1234567", by: nil, context: context)) { error in
             XCTAssertEqual(error as? AuthService.AuthError, .secretTooShort(8))
         }
@@ -57,7 +57,7 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testDuplicateUsernameIsRefusedIgnoringCase() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let admin = try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         XCTAssertThrowsError(try AuthService.createAccount(username: "OWNER", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: admin, context: context)) { error in
             XCTAssertEqual(error as? AuthService.AuthError, .usernameTaken)
@@ -65,7 +65,7 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testSignInAcceptsTheRightPasswordAndRejectsAWrongOne() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         _ = try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         let signedIn = try AuthService.signIn(username: " OWNER ", secret: strongPassword, context: context)
         XCTAssertEqual(signedIn.username, "owner")
@@ -75,14 +75,14 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testUnknownUsernameGivesTheSameErrorAsAWrongPassword() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         XCTAssertThrowsError(try AuthService.signIn(username: "nobody", secret: strongPassword, context: context)) { error in
             XCTAssertEqual(error as? AuthService.AuthError, .wrongCredentials)
         }
     }
 
     func testDisabledAccountCannotSignInUntilReenabled() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let admin = try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         let user = try AuthService.createAccount(username: "pat", displayName: "", role: .user, secret: strongPassword, confirmation: strongPassword, by: admin, context: context)
         try AuthService.setActive(user, false, by: admin)
@@ -94,7 +94,7 @@ final class AuthServiceTests: XCTestCase {
     }
 
     func testOnlyAnAdministratorCanDisableAnAccount() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let admin = try AuthService.createAccount(username: "owner", displayName: "", role: .administrator, secret: strongPassword, confirmation: strongPassword, by: nil, context: context)
         let user = try AuthService.createAccount(username: "pat", displayName: "", role: .user, secret: strongPassword, confirmation: strongPassword, by: admin, context: context)
         XCTAssertThrowsError(try AuthService.setActive(admin, false, by: user))

@@ -40,7 +40,7 @@ final class AdminServiceTests: XCTestCase {
     // MARK: - Dumps and logs
 
     func testItemsCSVDumpHasHeaderAndOneRowPerItemWithEscapedSummary() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         _ = WorkItemService.createItem(in: project, type: .task, summary: "Fix login, then test", context: context)
         _ = WorkItemService.createItem(in: project, type: .bug, summary: "Quote \"trouble\"", context: context)
@@ -54,7 +54,7 @@ final class AdminServiceTests: XCTestCase {
     }
 
     func testActivityLogExportReplacesTabsAndNewlinesInValues() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         let item = WorkItemService.createItem(in: project, type: .task, summary: "Tabbed", context: context)
         WorkItemService.record(field: "Note", from: "a\tb", to: "c\nd", on: item, context: context)
@@ -75,7 +75,7 @@ final class AdminServiceTests: XCTestCase {
     // MARK: - Project changes
 
     func testRenameTrimsWhitespaceAndIgnoresEmptyName() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context, name: "Old")
         AdminService.rename(project, to: "   ")
         XCTAssertEqual(project.name, "Old")
@@ -84,14 +84,14 @@ final class AdminServiceTests: XCTestCase {
     }
 
     func testSetDescriptionStoresTextAsGiven() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         AdminService.setDescription(project, to: "Notes for the team")
         XCTAssertEqual(project.projectDescription, "Notes for the team")
     }
 
     func testDeleteRemovesProjectAndItsItems() throws {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         _ = WorkItemService.createItem(in: project, type: .task, summary: "Doomed", context: context)
         try context.save()

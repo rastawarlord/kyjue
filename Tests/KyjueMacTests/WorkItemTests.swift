@@ -7,7 +7,7 @@ final class WorkItemTests: XCTestCase {
     
     /// A fresh store and project for each test, built on the main actor.
     private func makeFixture() throws -> (ModelContext, Project) {
-        let context = try TestSupport.makeContainer().mainContext
+        let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
         UserDefaults.standard.removeObject(forKey: "kyjue.currentUser")
         return (context, project)

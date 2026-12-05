@@ -77,21 +77,21 @@ Reference used: `docs/AI_Automated_Testing_Strategy.md`. Techniques used in this
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 2.1 | Test support: in-memory store, temporary folders, isolated defaults | WIP | | `TestSupport.swift`. |
-| 2.2 | Backup and restore tests | WIP | | `BackupServiceTests.swift`, 19 tests. Run pending. |
-| 2.3 | CSV and activity export tests | WIP | | `AdminServiceTests.swift`. Run pending. |
-| 2.4 | Accounts and sign-in tests | WIP | | `AuthServiceTests.swift`. Run pending. |
-| 2.5 | Work item, status, approval, parent, and rules tests | WIP | | `WorkItemTests.swift`. Run pending. |
-| 2.6 | Sprint, PI, and dependency tests | WIP | | `SprintAndDependencyTests.swift`. Run pending. |
-| 2.7 | Appearance, board width, and settings tests | WIP | | `AppearanceAndSettingsTests.swift`. Run pending. |
-| 2.8 | Model and rules table tests | WIP | | `ModelAndRuleTests.swift`. Needs cleanup (see 2.14). |
+| 2.1 | Test support: in-memory store, temporary folders, isolated defaults | PASS | T | `TestSupport.swift`. Stores are kept alive for each test (the crash fix). |
+| 2.2 | Backup and restore tests | PASS | T | `BackupServiceTests.swift`. Passed in the 126-test run. |
+| 2.3 | CSV and activity export tests | PASS | T | `AdminServiceTests.swift`. Passed. |
+| 2.4 | Accounts and sign-in tests | PASS | T | `AuthServiceTests.swift`. Passed. |
+| 2.5 | Work item, status, approval, parent, and rules tests | PASS | T | `WorkItemTests.swift`. Passed. |
+| 2.6 | Sprint, PI, and dependency tests | PASS | T | Two failures found and fixed: a wrong test expectation, and a real bug (next sprint was created active before its start date; now future until its start, then activated by `advance`). |
+| 2.7 | Appearance, board width, and settings tests | PASS | T | `AppearanceAndSettingsTests.swift`. Passed. |
+| 2.8 | Model and rules table tests | PASS | T | `ModelAndRuleTests.swift`. Passed. |
 | 2.9 | Board layout tests (already written) | PASS | T | `BoardLayoutTests.swift`, 5 tests, passed in earlier runs. |
-| 2.10 | Coverage measured with `-enableCodeCoverage YES` | NOT TRIED | | Run after the unit tests pass. |
-| 2.11 | 80% coverage on logic (Models, Services, Support) | NOT TRIED | | Measured after 2.10. Views are not counted here; see 2.12. |
+| 2.10 | Coverage measured with `-enableCodeCoverage YES` | PASS | T | Run: 126 tests, 0 failures. Whole app 17.2% (SwiftUI screens are not unit tested). |
+| 2.11 | 80% coverage on logic (Models, Services, Support) | WIP | T | 78.6% (1370/1742). Excluding preview-only `PreviewSampleData.swift` gives about 83%. Your call on excluding it (added to section 10). |
 | 2.12 | **Decision:** views (SwiftUI screens) need UI tests to reach 80%, and those are deferred. Do you want UI tests now? | NEEDS YOU | | Unit tests cannot reach screen code. |
 | 2.13 | Code smell check (compiler warnings and lint-style rules in CI) | PASS | B | Forbidden-pattern check in `code-rules.yml`. |
-| 2.14 | Remove two weak assertions I wrote (`&& false` and `== false` checks) | NOT TRIED | | Found while reviewing. Rewrite to real checks. |
-| 2.15 | Unit tests all pass | NOT TRIED | | Waiting on the run. |
+| 2.14 | Remove two weak assertions I wrote (`&& false` and `== false` checks) | PASS | F | Replaced with real checks. |
+| 2.15 | Unit tests all pass | PASS | T | 126 executed, 0 failures, 0 crashes. |
 
 ---
 
@@ -237,3 +237,4 @@ These are the items marked NEEDS YOU above, in one place.
 8. Timeline: the 6-day PI gap (7.4).
 9. Crash reports: any automatic submission (8.8). Default is no.
 10. The testing reference doc: commit it to git or keep it local only (0.9).
+11. Coverage: exclude preview-only sample data from the 80% count? With it: 78.6%. Without it: about 83%.
