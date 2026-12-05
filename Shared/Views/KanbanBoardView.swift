@@ -39,6 +39,7 @@ struct KanbanBoardView: View {
     }
     @State private var onlyMine = false
     @State private var recentOnly = false
+    @State private var burndownSprint: Sprint?
     @State private var collapsedLanes: Set<String> = []
     @State private var createType: WorkItemType?
     @State private var blockedMessage: String?
@@ -242,9 +243,14 @@ struct KanbanBoardView: View {
                     .font(Appearance.base(.caption).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
+                if BurndownService.isVisible(to: AuthSession.shared.current) {
+                    Button("Burndown") { burndownSprint = sprint }
+                        .controlSize(.small)
+                }
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
+            .sheet(item: $burndownSprint) { BurndownView(sprint: $0) }
         } else {
             HStack {
                 Text("No active sprint")
