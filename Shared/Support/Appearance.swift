@@ -165,6 +165,8 @@ final class AppearanceStore {
     ]
 
     var mode: AppearanceMode { didSet { save() } }
+    /// When on, the app opens in Dark mode every time. This is set once per Mac, so it applies to every account.
+    var startsInDarkMode: Bool { didSet { save() } }
     var fontFamily: FontFamily { didSet { save() } }
     /// Multiplier on every text size. 1.0 is the standard size.
     var sizeScale: Double { didSet { save() } }
@@ -175,12 +177,15 @@ final class AppearanceStore {
         var fontFamily: FontFamily
         var sizeScale: Double
         var palettes: [String: ThemePalette]
+        var startsInDarkMode: Bool?
     }
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
            let saved = try? JSONDecoder().decode(Saved.self, from: data) {
-            mode = saved.mode
+            let darkStart = saved.startsInDarkMode ?? true
+            startsInDarkMode = darkStart
+            mode = darkStart ? .dark : saved.mode
             fontFamily = saved.fontFamily
             sizeScale = min(max(saved.sizeScale, 0.8), 1.4)
             var loaded = Self.defaultPalettes
@@ -189,7 +194,8 @@ final class AppearanceStore {
             }
             palettes = loaded
         } else {
-            mode = .light
+            startsInDarkMode = true
+            mode = .dark
             fontFamily = .system
             sizeScale = 1.0
             palettes = Self.defaultPalettes
@@ -222,7 +228,8 @@ final class AppearanceStore {
             mode: mode,
             fontFamily: fontFamily,
             sizeScale: sizeScale,
-            palettes: Dictionary(uniqueKeysWithValues: palettes.map { ($0.key.rawValue, $0.value) })
+            palettes: Dictionary(uniqueKeysWithValues: palettes.map { ($0.key.rawValue, $0.value) }),
+            startsInDarkMode: startsInDarkMode
         )
         do {
             UserDefaults.standard.set(try JSONEncoder().encode(saved), forKey: Self.defaultsKey)

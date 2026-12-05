@@ -8,6 +8,15 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Toggle("Start in dark mode", isOn: $store.startsInDarkMode)
+            } header: {
+                Text("Startup")
+            } footer: {
+                Text("When on, Kyjue opens in Dark mode. This is saved on this Mac, so it applies to every account that signs in here.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
                 Picker("Mode", selection: $store.mode) {
                     ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
                 }

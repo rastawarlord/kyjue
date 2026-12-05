@@ -10,6 +10,7 @@ struct KyjueMacSettings: View {
     @State private var session = AuthSession.shared
     @State private var showingNewAccount = false
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
 
     private var actor: AppUser? { session.current }
 
@@ -19,8 +20,14 @@ struct KyjueMacSettings: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             workflowTab
                 .tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
+            BoardSettingsView()
+                .tabItem { Label("Board", systemImage: "rectangle.split.3x1") }
             AppearanceSettingsView()
                 .tabItem { Label("Appearance", systemImage: "paintpalette") }
+            if actor?.role == .administrator {
+                administratorTab
+                    .tabItem { Label("Administrator", systemImage: "wrench.and.screwdriver") }
+            }
             accountTab
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
             if actor?.role.canManageAccounts == true {
@@ -52,6 +59,23 @@ struct KyjueMacSettings: View {
                     Text("Sign in to change this setting.")
                         .foregroundStyle(.secondary)
                 }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// Opens the Administrator window: backups, dumps, logs, crash reports, and project changes.
+    private var administratorTab: some View {
+        Form {
+            Section {
+                Button("Open Administrator Window", systemImage: "macwindow") {
+                    openWindow(id: AdministratorWindow.id)
+                }
+            } header: {
+                Text("Administrator")
+            } footer: {
+                Text("The Administrator window opens beside the app. Move it or snap it to the side of the screen as you like.")
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

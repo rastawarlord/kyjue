@@ -53,7 +53,15 @@ struct KanbanBoardView: View {
     private let wipLimits: [WorkItemStatus: Int] = [.inProgress: 3]
     private let laneTitleWidth = BoardLayout.laneTitleWidth
     /// Column width follows the window width, with a minimum that keeps cards readable.
-    @State private var columnWidth: CGFloat = 280
+    @State private var availableWidth: CGFloat = 1280
+    @AppStorage(KyjueSettingsKey.boardWidthStyle) private var widthStyleRaw = BoardWidthStyle.fit.rawValue
+
+    private var widthStyle: BoardWidthStyle { BoardWidthStyle(rawValue: widthStyleRaw) ?? .fit }
+
+    /// Recomputed on every render, so a change in Settings → Board takes effect at once.
+    private var columnWidth: CGFloat {
+        BoardLayout.columnWidth(available: availableWidth, columnCount: columns.count, minWidth: widthStyle.minColumnWidth)
+    }
 
     // MARK: - Data
 
@@ -139,7 +147,7 @@ struct KanbanBoardView: View {
             .background(Color.appGroupedBackground)
             .accessibilityIdentifier("board-scroll")
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width in
-                columnWidth = BoardLayout.columnWidth(available: width, columnCount: columns.count)
+                availableWidth = width
             })
         }
         .toolbar {

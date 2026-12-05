@@ -30,5 +30,12 @@ struct KyjueMacApp: App {
                 .themed()
         }
         .modelContainer(container)
+
+        Window("Administrator", id: AdministratorWindow.id) {
+            AdministratorWindow()
+                .themed()
+        }
+        .defaultSize(width: 540, height: 760)
+        .modelContainer(container)
     }
 }

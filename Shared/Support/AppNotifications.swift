@@ -20,6 +20,7 @@ enum KyjueSettingsKey {
     static let rememberMe = "kyjue.rememberMe"
     static let lastUsername = "kyjue.lastUsername"
     static let swimlaneGrouping = "kyjue.swimlaneGrouping"
+    static let boardWidthStyle = "kyjue.boardWidthStyle"
 }
 
 /// An action from the Item menu, applied to one work item by the main view.

@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case home, board, workItems, epics, timeline, admin
+    case home, board, workItems, epics, timeline
 
     var id: String { rawValue }
 
@@ -13,7 +13,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: "Backlog"
         case .epics: "Epics"
         case .timeline: "Timeline"
-        case .admin: "Admin"
         }
     }
 
@@ -24,7 +23,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: "list.bullet.rectangle.fill"
         case .epics: "bolt.fill"
         case .timeline: "calendar.day.timeline.left"
-        case .admin: "wrench.and.screwdriver.fill"
         }
     }
 
@@ -36,7 +34,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: KyjuePalette.cyan
         case .epics: KyjuePalette.violet
         case .timeline: KyjuePalette.orange
-        case .admin: KyjuePalette.slate
         }
     }
 }
@@ -215,9 +212,6 @@ struct MainNavigationView: View {
             sidebarRow(.board)
             sidebarRow(.workItems)
             sidebarRow(.timeline)
-            if isAdministrator {
-                sidebarRow(.admin)
-            }
         }
         .listStyle(.sidebar)
         #else
@@ -251,23 +245,9 @@ struct MainNavigationView: View {
         .tag(item)
     }
 
-    /// Only administrators see the Admin section.
-    private var isAdministrator: Bool {
-        AuthSession.shared.current?.role == .administrator
-    }
-
     @ViewBuilder
     private func sectionContent(_ section: AppSection) -> some View {
-        if section == .admin {
-            if isAdministrator {
-                AdminPanelView(project: selectedProject) {
-                    selectedProjectID = projects.first { $0.id != selectedProject?.id }?.id.uuidString ?? ""
-                    self.section = .home
-                }
-            } else {
-                ContentUnavailableView("Administrators Only", systemImage: "lock", description: Text("Sign in as an administrator to use this panel."))
-            }
-        } else if let project = selectedProject {
+        if let project = selectedProject {
             switch section {
             case .home:
                 HomeDashboardView(project: project)
@@ -279,8 +259,6 @@ struct MainNavigationView: View {
                 EpicsView(project: project)
             case .timeline:
                 TimelineView(project: project)
-            case .admin:
-                EmptyView()
             }
         } else {
             ContentUnavailableView {
