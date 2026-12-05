@@ -21,6 +21,9 @@ final class Project {
     @Relationship(deleteRule: .cascade, inverse: \Sprint.project)
     var sprints: [Sprint] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \CustomFieldDefinition.project)
+    var customFields: [CustomFieldDefinition] = []
+
     @Relationship(deleteRule: .cascade, inverse: \ProgramIncrement.project)
     var programIncrements: [ProgramIncrement] = []
 

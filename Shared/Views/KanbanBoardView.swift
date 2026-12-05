@@ -40,6 +40,7 @@ struct KanbanBoardView: View {
     @State private var onlyMine = false
     @State private var recentOnly = false
     @State private var burndownSprint: Sprint?
+    @State private var showingCustomFields = false
     @State private var collapsedLanes: Set<String> = []
     @State private var createType: WorkItemType?
     @State private var blockedMessage: String?
@@ -275,6 +276,9 @@ struct KanbanBoardView: View {
             filterChip("Only my items", isOn: $onlyMine)
             filterChip("Recently updated", isOn: $recentOnly)
             Spacer()
+            Button("Custom Fields") { showingCustomFields = true }
+                .controlSize(.small)
+                .sheet(isPresented: $showingCustomFields) { CustomFieldsManagerView(project: project) }
             if let sprint = SprintService.activeSprint(in: project) {
                 Button("Complete Sprint") {
                     SprintService.complete(sprint, context: modelContext)

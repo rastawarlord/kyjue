@@ -86,6 +86,9 @@ final class WorkItem {
     @Relationship(deleteRule: .cascade, inverse: \WorkLogEntry.item)
     var workLogs: [WorkLogEntry] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \CustomFieldValue.item)
+    var customFieldValues: [CustomFieldValue] = []
+
     init(
         itemKey: String,
         numericId: Int,

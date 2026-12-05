@@ -160,6 +160,7 @@ struct WorkItemDetailView: View {
 
             WorkItemTypeDetailSections(item: item)
             TimeTrackingSection(item: item)
+            CustomFieldsSection(item: item)
             labelsSection
             if item.type == .epic || item.type == .task || !item.details.isEmpty {
                 descriptionSection
