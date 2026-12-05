@@ -51,7 +51,8 @@ struct KanbanBoardView: View {
     private let columns: [WorkItemStatus] = [.todo, .blocked, .inProgress, .review, .done]
     /// Work-in-progress limits per column. Columns over their limit are flagged.
     private let wipLimits: [WorkItemStatus: Int] = [.inProgress: 3]
-    private let laneTitleWidth = BoardLayout.laneTitleWidth
+    /// Lane titles sit in the lane header row, so the columns start at the left edge.
+    private let laneTitleWidth: CGFloat = 0
     /// Column width follows the window width, with a minimum that keeps cards readable.
     @State private var availableWidth: CGFloat = 1280
     @AppStorage(KyjueSettingsKey.boardWidthStyle) private var widthStyleRaw = BoardWidthStyle.fit.rawValue
@@ -60,7 +61,7 @@ struct KanbanBoardView: View {
 
     /// Recomputed on every render, so a change in Settings → Board takes effect at once.
     private var columnWidth: CGFloat {
-        BoardLayout.columnWidth(available: availableWidth, columnCount: columns.count, minWidth: widthStyle.minColumnWidth)
+        max(widthStyle.minColumnWidth, availableWidth / CGFloat(max(columns.count, 1)))
     }
 
     // MARK: - Data
@@ -129,6 +130,7 @@ struct KanbanBoardView: View {
             boardHeading
             quickFilters
             Divider()
+            GeometryReader { viewport in
             ScrollView([.horizontal, .vertical]) {
                 VStack(alignment: .leading, spacing: 0) {
                     columnHeaderRow
@@ -142,7 +144,7 @@ struct KanbanBoardView: View {
                             .padding(.top, 60)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: viewport.size.width, minHeight: viewport.size.height, alignment: .topLeading)
                 .padding(.bottom, 24)
             }
             .background(Color.appGroupedBackground)
@@ -150,6 +152,7 @@ struct KanbanBoardView: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width in
                 availableWidth = width
             })
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -296,10 +299,6 @@ struct KanbanBoardView: View {
 
     private var columnHeaderRow: some View {
         HStack(spacing: 0) {
-            Color.clear
-                .frame(width: laneTitleWidth)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
             ForEach(columns) { status in
                 columnHeader(status)
             }
@@ -329,12 +328,12 @@ struct KanbanBoardView: View {
                 }
                 Spacer()
             }
+            .padding(.horizontal, 12)
             Capsule()
                 .fill(overLimit ? KyjuePalette.red : statusTint(status).opacity(0.5))
                 .frame(height: 3)
         }
         .frame(width: columnWidth, alignment: .leading)
-        .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("board-column-header-\(status.rawValue)")
@@ -416,9 +415,9 @@ struct KanbanBoardView: View {
                     .padding(.top, 12)
             }
         }
-        .frame(width: columnWidth - 16, alignment: .top)
+        .frame(width: columnWidth - 8, alignment: .top)
         .frame(minHeight: 96, alignment: .top)
-        .padding(8)
+        .padding(4)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(targetedCell == key ? KyjuePalette.blue.opacity(0.12) : (overLimit ? KyjuePalette.red.opacity(0.05) : Color.clear))

@@ -11,11 +11,13 @@ final class AuthSession {
 
     func begin(_ user: AppUser) {
         current = user
+        AppearanceStore.shared.adoptUserTextSizes(user.textSizesJSON)
         // Item history and comments use this name as their author.
         UserDefaults.standard.set(user.displayName, forKey: "kyjue.currentUser")
     }
 
     func signOut() {
         current = nil
+        AppearanceStore.shared.adoptUserTextSizes("")
     }
 }

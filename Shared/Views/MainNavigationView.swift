@@ -233,7 +233,7 @@ struct MainNavigationView: View {
                 .font(Appearance.base(.body))
         } icon: {
             Image(systemName: item.symbolName)
-                .font(Appearance.system(size: 12, weight: .semibold))
+                .font(Appearance.base(.caption).weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(

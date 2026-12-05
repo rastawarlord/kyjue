@@ -172,21 +172,41 @@ final class AppearanceStore {
     var sizeScale: Double { didSet { save() } }
     private var palettes: [AppearanceMode: ThemePalette] { didSet { save() } }
     /// Sizes the user changed, by role. A role missing from here uses its default size.
-    private(set) var roleSizes: [FontRole: Double] { didSet { save() } }
+    /// Text sizes for the signed-in account. Each account keeps its own, saved on the account.
+    private(set) var roleSizes: [FontRole: Double] = [:]
 
     func size(for role: FontRole) -> Double { roleSizes[role] ?? role.defaultSize }
 
     func setSize(_ role: FontRole, to points: Double) {
         roleSizes[role] = min(max(points, role.range.lowerBound), role.range.upperBound)
+        persistRoleSizes()
     }
 
     func resetSize(for role: FontRole) {
         roleSizes[role] = nil
+        persistRoleSizes()
     }
 
-    private static func decodeRoleSizes(_ raw: [String: Double]?) -> [FontRole: Double] {
+    /// Loads the sizes saved for an account when it signs in, or the defaults when it signs out.
+    func adoptUserTextSizes(_ json: String) {
+        roleSizes = Self.roleSizes(fromJSON: json)
+    }
+
+    private func persistRoleSizes() {
+        AuthSession.shared.current?.textSizesJSON = Self.json(fromRoleSizes: roleSizes)
+    }
+
+    private static func json(fromRoleSizes sizes: [FontRole: Double]) -> String {
+        let raw = Dictionary(uniqueKeysWithValues: sizes.map { ($0.key.rawValue, $0.value) })
+        guard let data = try? JSONEncoder().encode(raw) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func roleSizes(fromJSON json: String) -> [FontRole: Double] {
+        guard !json.isEmpty, let data = json.data(using: .utf8),
+              let raw = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
         var result: [FontRole: Double] = [:]
-        for (key, value) in raw ?? [:] {
+        for (key, value) in raw {
             guard let role = FontRole(rawValue: key) else { continue }
             result[role] = min(max(value, role.range.lowerBound), role.range.upperBound)
         }
@@ -199,7 +219,6 @@ final class AppearanceStore {
         var sizeScale: Double
         var palettes: [String: ThemePalette]
         var startsInDarkMode: Bool?
-        var roleSizes: [String: Double]?
     }
 
     private init() {
@@ -210,7 +229,7 @@ final class AppearanceStore {
             mode = darkStart ? .dark : saved.mode
             fontFamily = saved.fontFamily
             sizeScale = min(max(saved.sizeScale, 0.8), 1.4)
-            roleSizes = Self.decodeRoleSizes(saved.roleSizes)
+            roleSizes = [:]
             var loaded = Self.defaultPalettes
             for (key, palette) in saved.palettes {
                 if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
@@ -235,7 +254,7 @@ final class AppearanceStore {
         mode = darkStart ? .dark : (saved?.mode ?? .dark)
         fontFamily = saved?.fontFamily ?? .system
         sizeScale = min(max(saved?.sizeScale ?? 1.0, 0.8), 1.4)
-        roleSizes = Self.decodeRoleSizes(saved?.roleSizes)
+        roleSizes = [:]
         var loaded = Self.defaultPalettes
         for (key, palette) in saved?.palettes ?? [:] {
             if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
@@ -261,8 +280,9 @@ final class AppearanceStore {
         mode = .light
         fontFamily = .system
         sizeScale = 1.0
-        roleSizes = [:]
         palettes = Self.defaultPalettes
+        adoptUserTextSizes("")
+        persistRoleSizes()
     }
 
     private func save() {
@@ -271,8 +291,7 @@ final class AppearanceStore {
             fontFamily: fontFamily,
             sizeScale: sizeScale,
             palettes: Dictionary(uniqueKeysWithValues: palettes.map { ($0.key.rawValue, $0.value) }),
-            startsInDarkMode: startsInDarkMode,
-            roleSizes: Dictionary(uniqueKeysWithValues: roleSizes.map { ($0.key.rawValue, $0.value) })
+            startsInDarkMode: startsInDarkMode
         )
         do {
             UserDefaults.standard.set(try JSONEncoder().encode(saved), forKey: Self.defaultsKey)
