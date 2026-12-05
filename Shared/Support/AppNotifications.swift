@@ -1,0 +1,31 @@
+import Foundation
+
+/// Menu commands and other app-wide actions post these; the main view listens for them.
+extension Notification.Name {
+    static let kyjueShowSection = Notification.Name("kyjue.showSection")
+    static let kyjueNewProject = Notification.Name("kyjue.newProject")
+    static let kyjueNewWorkItem = Notification.Name("kyjue.newWorkItem")
+    /// Object: the project's UUID.
+    static let kyjueSelectProject = Notification.Name("kyjue.selectProject")
+    static let kyjueSignOut = Notification.Name("kyjue.signOut")
+    /// Object: an `ItemCommand`.
+    static let kyjueItemCommand = Notification.Name("kyjue.itemCommand")
+}
+
+/// UserDefaults keys for view settings that the View menu also changes.
+enum KyjueSettingsKey {
+    static let timelineScale = "kyjue.timelineScale"
+    static let swimlaneGrouping = "kyjue.swimlaneGrouping"
+}
+
+/// An action from the Item menu, applied to one work item by the main view.
+struct ItemCommand {
+    enum Action {
+        case setStatus(WorkItemStatus)
+        case addBlocker
+        case addBlocked
+    }
+
+    let itemID: UUID
+    let action: Action
+}

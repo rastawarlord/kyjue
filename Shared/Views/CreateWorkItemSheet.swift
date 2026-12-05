@@ -48,11 +48,11 @@ struct CreateWorkItemSheet: View {
 
                 Section("Labels") {
                     TextField("Comma-separated labels", text: $labelsText)
-                        .textInputAutocapitalization(.never)
+                        .autocapitalizationNever()
                 }
             }
             .navigationTitle("Create Work Item")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

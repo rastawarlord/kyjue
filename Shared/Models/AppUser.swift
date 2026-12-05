@@ -1,0 +1,43 @@
+import Foundation
+import SwiftData
+
+/// Who an account is for. Administrators manage accounts; agents sign in with a token.
+enum AccountRole: String, Codable, CaseIterable, Sendable, CustomStringConvertible {
+    case administrator, user, agent
+
+    var description: String {
+        switch self {
+        case .administrator: "Administrator"
+        case .user: "User"
+        case .agent: "AI Agent"
+        }
+    }
+
+    var canManageAccounts: Bool { self == .administrator }
+
+    /// Minimum secret length. Agents get longer tokens because they are not typed by people.
+    var minimumSecretLength: Int { self == .agent ? 16 : 8 }
+}
+
+@Model
+final class AppUser {
+    @Attribute(.unique) var username: String
+    var displayName: String
+    var role: AccountRole
+    var passwordHash: Data
+    var salt: Data
+    var iterations: Int
+    var isActive: Bool
+    var createdAt: Date
+
+    init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
+        self.username = username
+        self.displayName = displayName
+        self.role = role
+        self.passwordHash = passwordHash
+        self.salt = salt
+        self.iterations = iterations
+        self.isActive = true
+        self.createdAt = .now
+    }
+}

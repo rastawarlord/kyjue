@@ -43,14 +43,16 @@ enum StatusCategory: String, Codable, CaseIterable, Sendable, CustomStringConver
 }
 
 enum WorkItemStatus: String, Codable, CaseIterable, Identifiable, Sendable, CustomStringConvertible {
-    case todo, inProgress, done
+    case todo, blocked, inProgress, review, done
 
     var id: String { rawValue }
 
     var description: String {
         switch self {
         case .todo: "To Do"
+        case .blocked: "Blocked"
         case .inProgress: "In Progress"
+        case .review: "Review"
         case .done: "Done"
         }
     }
@@ -58,7 +60,9 @@ enum WorkItemStatus: String, Codable, CaseIterable, Identifiable, Sendable, Cust
     var category: StatusCategory {
         switch self {
         case .todo: .toDo
+        case .blocked: .inProgress
         case .inProgress: .inProgress
+        case .review: .inProgress
         case .done: .done
         }
     }

@@ -57,11 +57,11 @@ struct WorkItemListView: View {
                 .onDelete(perform: delete)
             }
         }
-        .listStyle(.insetGrouped)
+        .groupedListStyle()
         .searchable(text: $searchText, prompt: "Search key, summary, or labels")
         .navigationTitle("Work Items")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .primaryAction) {
                 Button("New Work Item", systemImage: "plus") { showingCreate = true }
             }
         }
@@ -130,7 +130,7 @@ struct WorkItemListView: View {
         .font(.subheadline)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Capsule().fill(active ? Color.accentColor.opacity(0.2) : Color(.secondarySystemFill)))
+        .background(Capsule().fill(active ? Color.accentColor.opacity(0.2) : Color.appFill))
         .foregroundStyle(active ? Color.accentColor : Color.primary)
     }
 

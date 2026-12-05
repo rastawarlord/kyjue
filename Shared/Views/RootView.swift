@@ -1,0 +1,34 @@
+import SwiftUI
+import SwiftData
+
+/// Gate in front of the app: first-run setup, then sign-in, then the main window.
+/// Every screen here carries the Settings gear, so Settings is reachable from any window.
+struct RootView: View {
+    @Query private var users: [AppUser]
+    @State private var session = AuthSession.shared
+
+    var body: some View {
+        Group {
+            if session.current != nil {
+                MainNavigationView()
+            } else if users.isEmpty {
+                FirstRunView()
+                    .toolbar { settingsButton }
+            } else {
+                LoginView()
+                    .toolbar { settingsButton }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueSignOut)) { _ in
+            session.signOut()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var settingsButton: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            SettingsLink { Label("Settings", systemImage: "gearshape") }
+                .help("Settings")
+        }
+    }
+}

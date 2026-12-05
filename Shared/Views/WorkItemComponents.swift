@@ -36,7 +36,9 @@ struct StatusBadge: View {
     private var color: Color {
         switch status {
         case .todo: .gray
+        case .blocked: .red
         case .inProgress: .blue
+        case .review: KyjuePalette.violet
         case .done: .green
         }
     }
@@ -91,33 +93,72 @@ struct ChildProgressBar: View {
 struct BoardCard: View {
     let item: WorkItem
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: item.type.symbolName)
-                    .foregroundStyle(.secondary)
-                Text(item.itemKey)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                Spacer()
-                PriorityBadge(priority: item.priority)
-            }
-            Text(item.summary)
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .lineLimit(3)
-            if item.childProgress.total > 0 {
-                ChildProgressBar(done: item.childProgress.done, total: item.childProgress.total)
-            }
+    private var priorityColor: Color {
+        switch item.priority {
+        case .highest: KyjuePalette.red
+        case .high: KyjuePalette.orange
+        case .medium: KyjuePalette.amber
+        case .low: KyjuePalette.cyan
+        case .lowest: KyjuePalette.slate
         }
-        .padding(12)
+    }
+
+    private var initials: String {
+        let parts = item.assignee.trimmed.split(separator: " ")
+        let letters = parts.prefix(2).compactMap { $0.first }
+        return letters.isEmpty ? "–" : String(letters).uppercased()
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(priorityColor)
+                .frame(width: 4)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: item.type.symbolName)
+                        .foregroundStyle(.secondary)
+                    Text(item.itemKey)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if item.status == .done {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(KyjuePalette.green)
+                    }
+                }
+                .font(.caption)
+
+                Text(item.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(item.status == .done ? .secondary : .primary)
+                    .strikethrough(item.status == .done)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(3)
+
+                HStack(alignment: .bottom) {
+                    if item.childProgress.total > 0 {
+                        ChildProgressBar(done: item.childProgress.done, total: item.childProgress.total)
+                    }
+                    Spacer(minLength: 8)
+                    Text(initials)
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(KyjuePalette.violet.gradient))
+                        .opacity(item.assignee.trimmed.isEmpty ? 0.35 : 1)
+                }
+            }
+            .padding(10)
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.systemBackground))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.appCardBackground)
                 .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

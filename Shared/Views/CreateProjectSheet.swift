@@ -33,7 +33,7 @@ struct CreateProjectSheet: View {
                 Section("Project") {
                     TextField("Name", text: $name)
                     TextField("Key (e.g. KJU)", text: $key)
-                        .textInputAutocapitalization(.characters)
+                        .autocapitalizationCharacters()
                         .autocorrectionDisabled()
                         .onChange(of: key) { _, newValue in
                             let normalized = Project.normalizedKey(newValue)
@@ -51,7 +51,7 @@ struct CreateProjectSheet: View {
                 }
             }
             .navigationTitle("New Project")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

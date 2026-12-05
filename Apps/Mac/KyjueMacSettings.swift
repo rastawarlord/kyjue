@@ -1,0 +1,163 @@
+import SwiftUI
+import SwiftData
+
+/// Settings window (Kyjue > Settings…, ⌘,, or the gear button in any window).
+struct KyjueMacSettings: View {
+    @Query(sort: \AppUser.username) private var users: [AppUser]
+    @State private var session = AuthSession.shared
+    @State private var showingNewAccount = false
+
+    private var actor: AppUser? { session.current }
+
+    var body: some View {
+        TabView {
+            accountTab
+                .tabItem { Label("Account", systemImage: "person.crop.circle") }
+            if actor?.role.canManageAccounts == true {
+                usersTab
+                    .tabItem { Label("Users", systemImage: "person.2") }
+            }
+        }
+        .frame(width: 560, height: 420)
+        .sheet(isPresented: $showingNewAccount) {
+            NewAccountSheet(actor: actor)
+        }
+    }
+
+    private var accountTab: some View {
+        Form {
+            if let actor {
+                Section("Signed in") {
+                    LabeledContent("Name", value: actor.displayName)
+                    LabeledContent("Username", value: actor.username)
+                    LabeledContent("Role", value: actor.role.description)
+                }
+                Section {
+                    Button("Sign Out", role: .destructive) { session.signOut() }
+                }
+            } else {
+                Text("Not signed in.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var usersTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Accounts")
+                    .font(.headline)
+                Spacer()
+                Button("Add Account…", systemImage: "person.badge.plus") { showingNewAccount = true }
+            }
+            List(users) { user in
+                UserRow(user: user, actor: actor)
+            }
+            Text("Administrators manage accounts. Users work on items. AI agents sign in with an access token.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+    }
+}
+
+/// One account in the Users list. Administrators can disable or re-enable accounts.
+private struct UserRow: View {
+    @Environment(\.modelContext) private var modelContext
+    let user: AppUser
+    let actor: AppUser?
+    @State private var message: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(user.isActive ? Color.accentColor : .secondary)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.displayName).font(.body)
+                Text("\(user.username) · \(user.role.description)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let message { Text(message).font(.caption).foregroundStyle(.red) }
+            }
+            Spacer()
+            Toggle("Active", isOn: Binding(
+                get: { user.isActive },
+                set: { newValue in
+                    guard let actor else { return }
+                    do {
+                        try AuthService.setActive(user, newValue, by: actor)
+                        try modelContext.save()
+                        message = nil
+                    } catch {
+                        message = error.localizedDescription
+                    }
+                }
+            ))
+            .labelsHidden()
+            .disabled(user.id == actor?.id)
+        }
+    }
+
+    private var icon: String {
+        switch user.role {
+        case .administrator: "crown"
+        case .user: "person"
+        case .agent: "cpu"
+        }
+    }
+}
+
+/// Creates a user, administrator, or AI agent account.
+private struct NewAccountSheet: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    let actor: AppUser?
+
+    @State private var username = ""
+    @State private var displayName = ""
+    @State private var role: AccountRole = .user
+    @State private var secret = ""
+    @State private var confirmation = ""
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Picker("Type", selection: $role) {
+                ForEach(AccountRole.allCases, id: \.self) { Text($0.description).tag($0) }
+            }
+            TextField("Username", text: $username)
+            TextField("Display name", text: $displayName)
+            SecureField(role == .agent ? "Access token (16+ characters)" : "Password (8+ characters)", text: $secret)
+            SecureField("Confirm", text: $confirmation)
+            if let message {
+                Text(message).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 420, height: 340)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Create") { create() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private func create() {
+        do {
+            try AuthService.createAccount(
+                username: username, displayName: displayName, role: role,
+                secret: secret, confirmation: confirmation, by: actor, context: modelContext
+            )
+            try modelContext.save()
+            dismiss()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}

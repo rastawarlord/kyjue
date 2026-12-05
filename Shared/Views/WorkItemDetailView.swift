@@ -69,6 +69,18 @@ struct WorkItemDetailView: View {
                 )) {
                     ForEach(WorkItemStatus.allCases) { Text($0.description).tag($0) }
                 }
+                Picker("Sprint", selection: Binding(
+                    get: { item.sprint?.id },
+                    set: { id in
+                        let target = item.project?.sprints.first { $0.id == id }
+                        SprintService.assign(item, to: target, context: modelContext)
+                    }
+                )) {
+                    Text("Backlog").tag(nil as UUID?)
+                    ForEach(item.project?.sprints.sorted { $0.startDate < $1.startDate } ?? []) { sprint in
+                        Text("\(sprint.name) (\(sprint.state.description))").tag(Optional(sprint.id))
+                    }
+                }
                 Picker("Priority", selection: binding(\.priority, field: "Priority")) {
                     ForEach(WorkItemPriority.allCases) { Text($0.description).tag($0) }
                 }
@@ -120,7 +132,8 @@ struct WorkItemDetailView: View {
             activitySection
         }
         .navigationTitle(item.itemKey)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
+        .focusedSceneValue(\.selectedItem, ItemRef(id: item.id, itemKey: item.itemKey, summary: item.summary, status: item.status))
     }
 
     // MARK: - Labels
@@ -151,7 +164,7 @@ struct WorkItemDetailView: View {
             }
             HStack {
                 TextField("Add label", text: $newLabel)
-                    .textInputAutocapitalization(.never)
+                    .autocapitalizationNever()
                     .onSubmit(addLabel)
                 Button("Add", action: addLabel)
                     .disabled(newLabel.trimmed.isEmpty)
@@ -280,7 +293,7 @@ struct WorkItemDetailView: View {
                 }
                 ForEach(sortedActivity) { entry in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(entry.author) changed \(entry.field)")
+                        Text(entry.sentence)
                             .font(.subheadline)
                         Text("\(entry.oldValue.isEmpty ? "—" : entry.oldValue) → \(entry.newValue)")
                             .font(.caption)

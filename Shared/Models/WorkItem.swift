@@ -26,9 +26,13 @@ final class WorkItem {
     var createdAt: Date
     var updatedAt: Date
     var dueDate: Date?
+    /// Planned schedule used by the timeline.
+    var targetStart: Date? = nil
+    var targetEnd: Date? = nil
 
     var project: Project?
     var parent: WorkItem?
+    var sprint: Sprint?
 
     @Relationship(deleteRule: .cascade, inverse: \WorkItem.parent)
     var children: [WorkItem] = []
@@ -38,6 +42,12 @@ final class WorkItem {
 
     @Relationship(deleteRule: .cascade, inverse: \ActivityLog.item)
     var activityLogs: [ActivityLog] = []
+
+    @Relationship(deleteRule: .cascade, inverse: \WorkItemLink.source)
+    var outgoingLinks: [WorkItemLink] = []
+
+    @Relationship(deleteRule: .cascade, inverse: \WorkItemLink.target)
+    var incomingLinks: [WorkItemLink] = []
 
     init(
         itemKey: String,

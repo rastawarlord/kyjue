@@ -37,3 +37,10 @@ final class ActivityLog {
         self.timestamp = .now
     }
 }
+
+extension ActivityLog {
+    /// Human-readable sentence, e.g. "Ada created KJU-3" or "Ada changed Status".
+    var sentence: String {
+        field == "Created" ? "\(author) created \(newValue)" : "\(author) changed \(field)"
+    }
+}

@@ -37,10 +37,10 @@ struct EpicsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .groupedListStyle()
         .navigationTitle("Epics")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .primaryAction) {
                 Button("New Epic", systemImage: "plus") { showingCreate = true }
             }
         }

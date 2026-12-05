@@ -16,6 +16,9 @@ final class Project {
     @Relationship(deleteRule: .cascade, inverse: \WorkItem.project)
     var items: [WorkItem] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \Sprint.project)
+    var sprints: [Sprint] = []
+
     init(name: String, key: String, category: String = "Software", lead: String = "", projectDescription: String = "") {
         self.id = UUID()
         self.name = name

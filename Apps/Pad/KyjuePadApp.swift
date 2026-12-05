@@ -2,13 +2,13 @@ import SwiftUI
 import SwiftData
 
 @main
-struct KyjueApp: App {
+struct KyjuePadApp: App {
     private let container: ModelContainer
 
     @MainActor
     init() {
         do {
-            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self)
+            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, Sprint.self)
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }

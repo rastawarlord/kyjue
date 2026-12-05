@@ -1,0 +1,291 @@
+import SwiftUI
+import SwiftData
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case home, board, workItems, epics, timeline
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .board: "Kanban Board"
+        case .workItems: "Work Items"
+        case .epics: "Epics"
+        case .timeline: "Timeline"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .home: "house.fill"
+        case .board: "rectangle.split.3x1.fill"
+        case .workItems: "list.bullet.rectangle.fill"
+        case .epics: "bolt.fill"
+        case .timeline: "calendar.day.timeline.left"
+        }
+    }
+
+    /// Icon tile color in the sidebar.
+    var tint: Color {
+        switch self {
+        case .home: KyjuePalette.blue
+        case .board: KyjuePalette.teal
+        case .workItems: KyjuePalette.cyan
+        case .epics: KyjuePalette.violet
+        case .timeline: KyjuePalette.orange
+        }
+    }
+}
+
+/// iPhone: TabView with a NavigationStack per tab. iPad and Mac: NavigationSplitView with a sidebar.
+struct MainNavigationView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Project.name) private var projects: [Project]
+    @AppStorage("kyjue.selectedProjectID") private var selectedProjectID = ""
+    @State private var section: AppSection = UITestHooks.startSection ?? .home
+    @State private var showingNewProject = false
+    @State private var showingNewWorkItem = false
+    @State private var dependencyRequest: DependencyRequest?
+
+    /// Mac and iPad always use the sidebar layout; iPhone uses tabs in compact width.
+    private var usesSplitLayout: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass == .regular
+        #endif
+    }
+
+    /// Applies an Item menu action to one work item of the selected project.
+    private func handleItemCommand(_ command: ItemCommand) {
+        guard let item = selectedProject?.items.first(where: { $0.id == command.itemID }) else { return }
+        switch command.action {
+        case .setStatus(let status):
+            WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+        case .addBlocker:
+            dependencyRequest = DependencyRequest(anchorID: item.id, direction: .selectedIsBlocked)
+        case .addBlocked:
+            dependencyRequest = DependencyRequest(anchorID: item.id, direction: .selectedBlocks)
+        }
+    }
+
+    private var selectedProject: Project? {
+        projects.first { $0.id.uuidString == selectedProjectID } ?? projects.first
+    }
+
+    var body: some View {
+        Group {
+            if usesSplitLayout {
+                splitLayout
+            } else {
+                tabLayout
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                    .help("Settings")
+            }
+        }
+        .sheet(isPresented: $showingNewProject) {
+            CreateProjectSheet { project in
+                selectedProjectID = project.id.uuidString
+            }
+        }
+        .sheet(isPresented: $showingNewWorkItem) {
+            if let project = selectedProject {
+                CreateWorkItemSheet(project: project)
+            }
+        }
+        .focusedSceneValue(\.projectMenu, ProjectMenuState(
+            projects: projects.map { ProjectRef(id: $0.id, name: $0.name, key: $0.key) },
+            selectedID: selectedProject?.id
+        ))
+        .sheet(item: $dependencyRequest) { request in
+            if let anchor = selectedProject?.items.first(where: { $0.id == request.anchorID }), let project = selectedProject {
+                AddDependencySheet(anchor: anchor, project: project, direction: request.direction)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueItemCommand)) { note in
+            if let command = note.object as? ItemCommand { handleItemCommand(command) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueSelectProject)) { note in
+            if let id = note.object as? UUID { selectedProjectID = id.uuidString }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueShowSection)) { note in
+            if let target = note.object as? AppSection { section = target }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueNewProject)) { _ in
+            showingNewProject = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueNewWorkItem)) { _ in
+            if selectedProject != nil { showingNewWorkItem = true }
+        }
+    }
+
+    private var tabLayout: some View {
+        TabView {
+            NavigationStack {
+                sectionContent(.board)
+                    .toolbar { projectSwitcher }
+            }
+            .tabItem { Label(AppSection.board.title, systemImage: AppSection.board.symbolName) }
+
+            NavigationStack {
+                sectionContent(.workItems)
+                    .toolbar { projectSwitcher }
+            }
+            .tabItem { Label(AppSection.workItems.title, systemImage: AppSection.workItems.symbolName) }
+
+            NavigationStack {
+                sectionContent(.epics)
+                    .toolbar { projectSwitcher }
+            }
+            .tabItem { Label(AppSection.epics.title, systemImage: AppSection.epics.symbolName) }
+        }
+    }
+
+    // MARK: - Sidebar
+
+    private var splitLayout: some View {
+        NavigationSplitView {
+            VStack(spacing: 0) {
+                sidebarHeader
+                sidebarList
+            }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
+        } detail: {
+            NavigationStack {
+                sectionContent(section)
+                    .toolbar { projectSwitcher }
+            }
+        }
+    }
+
+    private var sidebarHeader: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(KyjuePalette.blue.gradient)
+                .frame(width: 30, height: 30)
+                .overlay {
+                    Text("K")
+                        .font(.headline.bold())
+                        .foregroundStyle(.white)
+                }
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Kyjue")
+                    .font(.headline)
+                Text(selectedProject.map { "Project \($0.key)" } ?? "No project")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+
+    private var sidebarList: some View {
+        #if os(macOS)
+        List(selection: Binding(get: { section }, set: { if let new = $0 { section = new } })) {
+            Section("Overview") {
+                sidebarRow(.home)
+            }
+            Section("Work") {
+                sidebarRow(.board)
+                sidebarRow(.workItems)
+                sidebarRow(.epics)
+            }
+            Section("Plan") {
+                sidebarRow(.timeline)
+            }
+        }
+        .listStyle(.sidebar)
+        #else
+        List {
+            ForEach(AppSection.allCases) { item in
+                Button {
+                    section = item
+                } label: {
+                    Label(item.title, systemImage: item.symbolName)
+                }
+            }
+        }
+        #endif
+    }
+
+    private func sidebarRow(_ item: AppSection) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: item.symbolName)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(item.tint.gradient)
+                )
+            Text(item.title)
+                .font(.body)
+        }
+        .padding(.vertical, 2)
+        .tag(item)
+    }
+
+    @ViewBuilder
+    private func sectionContent(_ section: AppSection) -> some View {
+        if let project = selectedProject {
+            switch section {
+            case .home:
+                HomeDashboardView(project: project)
+            case .board:
+                KanbanBoardView(project: project)
+            case .workItems:
+                WorkItemListView(project: project)
+            case .epics:
+                EpicsView(project: project)
+            case .timeline:
+                TimelineView(project: project)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("No Projects", systemImage: "square.stack.3d.up")
+            } description: {
+                Text("Create a project to start planning.")
+            } actions: {
+                Button("New Project") { showingNewProject = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var projectSwitcher: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Menu {
+                ForEach(projects) { project in
+                    Button {
+                        selectedProjectID = project.id.uuidString
+                    } label: {
+                        Label(project.name, systemImage: project.id == selectedProject?.id ? "checkmark" : "square.stack")
+                    }
+                }
+                Divider()
+                Button("New Project", systemImage: "plus") {
+                    showingNewProject = true
+                }
+            } label: {
+                Label(selectedProject?.name ?? "Projects", systemImage: "square.stack.3d.up")
+            }
+        }
+    }
+}
+
+/// Asks the main view to show the "add dependency" sheet for one item.
+struct DependencyRequest: Identifiable {
+    let id = UUID()
+    let anchorID: UUID
+    let direction: DependencyDirection
+}

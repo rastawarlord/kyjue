@@ -1,0 +1,32 @@
+import SwiftUI
+import SwiftData
+
+@main
+struct KyjueMacApp: App {
+    private let container: ModelContainer
+
+    @MainActor
+    init() {
+        do {
+            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, Sprint.self, AppUser.self)
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
+        PreviewSampleData.seedIfNeeded(in: container.mainContext)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .onAppear { UITestHooks.applyWindowSize() }
+        }
+        .defaultSize(width: 1280, height: 860)
+        .modelContainer(container)
+        .commands { KyjueMacCommands() }
+
+        Settings {
+            KyjueMacSettings()
+        }
+        .modelContainer(container)
+    }
+}
