@@ -8,7 +8,8 @@ enum TimelineScale: String, CaseIterable, Identifiable {
 
     var label: String { self == .weeks ? "Weeks" : "Months" }
 
-    var pointsPerDay: CGFloat { self == .weeks ? 22 : 7 }
+    /// The smallest width per day. The chart grows past this to fill the window.
+    var minPointsPerDay: CGFloat { self == .weeks ? 6 : 2 }
 }
 
 enum DependencyDirection {
@@ -31,14 +32,16 @@ struct TimelineLayout {
     }
 
     /// Covers all scheduled items with padding on both sides, starting on a week boundary.
-    static func make(for items: [WorkItem], scale: TimelineScale, extraDates: [Date] = [], now: Date = .now) -> TimelineLayout {
+    static func make(for items: [WorkItem], scale: TimelineScale, extraDates: [Date] = [], chartWidth: CGFloat, now: Date = .now) -> TimelineLayout {
         let calendar = Calendar.current
         let starts = items.compactMap(\.targetStart) + extraDates
         let ends = items.compactMap(\.targetEnd) + extraDates
         let lower = calendar.date(byAdding: .day, value: -14, to: starts.min() ?? now) ?? now
         let upper = calendar.date(byAdding: .day, value: 28, to: max(ends.max() ?? now, now)) ?? now
         let start = calendar.dateInterval(of: .weekOfYear, for: lower)?.start ?? lower
-        return TimelineLayout(start: start, end: upper, pointsPerDay: scale.pointsPerDay)
+        let days = max(1, CGFloat(upper.timeIntervalSince(start) / 86_400))
+        let fit = chartWidth / days
+        return TimelineLayout(start: start, end: upper, pointsPerDay: max(scale.minPointsPerDay, fit))
     }
 
     /// Mondays for the week scale, month starts for the month scale.
@@ -68,6 +71,10 @@ struct TimelineView: View {
     private var scaleBinding: Binding<TimelineScale> {
         Binding(get: { scale }, set: { scaleRaw = $0.rawValue })
     }
+    /// Width of the window, so the chart can stretch to fill it.
+    @State private var chartWidth: CGFloat = 900
+    /// When on, the network pulses and sheens stop; the bars still show their progress.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedID: UUID?
     @State private var showingDependencySheet = false
     @State private var dependencyDirection: DependencyDirection = .selectedBlocks
@@ -98,7 +105,7 @@ struct TimelineView: View {
 
     private var layout: TimelineLayout {
         let programDates = programs.flatMap { [$0.startDate, $0.endDate] }
-        return TimelineLayout.make(for: scheduled, scale: scale, extraDates: programDates)
+        return TimelineLayout.make(for: scheduled, scale: scale, extraDates: programDates, chartWidth: max(chartWidth - labelWidth - 24, 300))
     }
 
     private var rowIndex: [UUID: Int] {
@@ -124,14 +131,18 @@ struct TimelineView: View {
                     description: Text("Give items a start and end date to see them on the timeline.")
                 )
             } else {
-                ScrollView([.horizontal, .vertical]) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ruler
-                        ForEach(programs) { programBand(for: $0) }
-                        chartRows
+                GeometryReader { viewport in
+                    ScrollView([.horizontal, .vertical]) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ruler
+                            ForEach(programs) { programBand(for: $0) }
+                            chartRows
+                        }
+                        .padding(.bottom, 24)
+                        .frame(minWidth: viewport.size.width, minHeight: viewport.size.height, alignment: .topLeading)
                     }
-                    .padding(.bottom, 24)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chartWidth = $0 }
             }
 
             if !unscheduled.isEmpty {
@@ -175,6 +186,17 @@ struct TimelineView: View {
                 .font(Appearance.base(.caption))
                 .foregroundStyle(.red)
 
+            HStack(spacing: 10) {
+                ForEach(WorkItemStatus.allCases) { status in
+                    HStack(spacing: 4) {
+                        Circle().fill(status.tint).frame(width: 8, height: 8)
+                        Text(status.description)
+                            .font(Appearance.base(.caption))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             Spacer()
         }
         .padding(10)
@@ -194,6 +216,11 @@ struct TimelineView: View {
                     .fixedSize()
                     .offset(x: labelWidth + layout.x(tick) + 4, y: 7)
             }
+            Text("Today")
+                .font(Appearance.base(.caption2).weight(.semibold))
+                .foregroundStyle(Appearance.accent)
+                .fixedSize()
+                .offset(x: labelWidth + layout.x(.now) + 4, y: 7)
         }
     }
 
@@ -249,7 +276,7 @@ struct TimelineView: View {
 
             ZStack(alignment: .topLeading) {
                 ForEach(segments(for: program)) { segment in
-                    let width = max(2, CGFloat(segment.end.timeIntervalSince(segment.start) / 86_400) * scale.pointsPerDay - 2)
+                    let width = max(2, CGFloat(segment.end.timeIntervalSince(segment.start) / 86_400) * layout.pointsPerDay - 2)
                     segmentView(segment)
                         .frame(width: width, height: 34, alignment: .leading)
                         .offset(x: layout.x(segment.start) + 1, y: 5)
@@ -302,9 +329,29 @@ struct TimelineView: View {
                 row(for: item)
             }
         }
+        .background(alignment: .topLeading) {
+            sprintShading
+        }
         .overlay(alignment: .topLeading) {
             dependencyOverlay
         }
+    }
+
+    /// Light shading behind each sprint's dates, so rows can be read against sprint boundaries.
+    private var sprintShading: some View {
+        let layout = layout
+        let height = CGFloat(scheduled.count) * rowHeight
+        let sprints = programs.flatMap(\.orderedSprints)
+        return ZStack(alignment: .topLeading) {
+            ForEach(sprints, id: \.id) { sprint in
+                let width = max(2, CGFloat(sprint.endDate.timeIntervalSince(sprint.startDate) / 86_400) * layout.pointsPerDay)
+                Rectangle()
+                    .fill(KyjuePalette.blue.opacity(0.07))
+                    .frame(width: width, height: height)
+                    .offset(x: labelWidth + layout.x(sprint.startDate))
+            }
+        }
+        .frame(width: labelWidth + layout.totalWidth, height: height, alignment: .topLeading)
     }
 
     private func row(for item: WorkItem) -> some View {
@@ -340,38 +387,35 @@ struct TimelineView: View {
             return DependencyRules.isConflict(blocker: blocker, blocked: item)
         }
         let blocked = !DependencyRules.openBlockers(of: item).isEmpty
+        let progress: CGFloat = item.childProgress.total > 0
+            ? CGFloat(item.childProgress.done) / CGFloat(item.childProgress.total)
+            : (item.status == .done ? 1 : 0)
+        let tint = item.status.tint
+        let barHeight = rowHeight - 12
 
-        return RoundedRectangle(cornerRadius: 6)
-            .fill(barColor(for: item).opacity(0.85))
-            .frame(width: width, height: rowHeight - 12)
-            .overlay(alignment: .leading) {
-                HStack(spacing: 4) {
-                    if blocked {
-                        Image(systemName: "lock.fill")
-                    }
-                    Text(item.summary)
-                        .lineLimit(1)
+        return ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(tint.opacity(0.28))
+            AnimatedProgressFill(width: width, fraction: progress, tint: tint, reduceMotion: reduceMotion)
+            HStack(spacing: 4) {
+                if blocked {
+                    Image(systemName: "lock.fill")
                 }
-                .font(Appearance.base(.caption))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
+                Text(item.summary)
+                    .lineLimit(1)
             }
-            .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(conflict ? Color.red : Color.clear, lineWidth: 2)
-            }
-            .offset(x: startX, y: 6)
-            .onTapGesture { selectedID = item.id }
-    }
-
-    private func barColor(for item: WorkItem) -> Color {
-        switch item.status {
-        case .todo: .gray
-        case .blocked: .red
-        case .review: KyjuePalette.violet
-        case .inProgress: .blue
-        case .done: .green
+            .font(Appearance.base(.caption))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
         }
+        .frame(width: width, height: barHeight)
+        .overlay {
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(conflict ? Color.red : Color.clear, lineWidth: 2)
+        }
+        .help("\(item.itemKey) \(item.summary): \(Int(progress * 100))% done")
+        .offset(x: startX, y: 6)
+        .onTapGesture { selectedID = item.id }
     }
 
     /// Draws dependency arrows and a "today" marker over the rows.
@@ -382,14 +426,15 @@ struct TimelineView: View {
         let width = labelWidth + layout.totalWidth
         let links = dependencyLinks
 
-        return Canvas { context, _ in
+        return SwiftUI.TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+        Canvas { context, _ in
             let todayX = labelWidth + layout.x(.now)
             var todayLine = Path()
             todayLine.move(to: CGPoint(x: todayX, y: 0))
             todayLine.addLine(to: CGPoint(x: todayX, y: height))
             context.stroke(todayLine, with: .color(.accentColor.opacity(0.6)), lineWidth: 1.5)
 
-            for link in links {
+            for (linkIndex, link) in links.enumerated() {
                 guard let blocker = link.source, let blocked = link.target,
                       let fromRow = index[blocker.id], let toRow = index[blocked.id],
                       let blockerEnd = blocker.targetEnd, let blockedStart = blocked.targetStart else { continue }
@@ -414,10 +459,39 @@ struct TimelineView: View {
                 head.addLine(to: CGPoint(x: to.x - 8, y: to.y + 4))
                 head.closeSubpath()
                 context.fill(head, with: .color(color))
+
+                // A pulse travels from the blocker to the blocked item, like a packet on a network map.
+                let c1 = CGPoint(x: from.x + 24, y: from.y)
+                let c2 = CGPoint(x: to.x - 24, y: to.y)
+                let speed = reduceMotion ? 0 : 0.35
+                let phase = (timeline.date.timeIntervalSinceReferenceDate * speed + Double(linkIndex) * 0.21)
+                    .truncatingRemainder(dividingBy: 1)
+                let pulse = Self.bezierPoint(from, c1, c2, to, t: CGFloat(phase))
+                if !reduceMotion {
+                    context.fill(Path(ellipseIn: CGRect(x: pulse.x - 6, y: pulse.y - 6, width: 12, height: 12)),
+                                 with: .color(color.opacity(0.25)))
+                }
+                context.fill(Path(ellipseIn: CGRect(x: pulse.x - 2.5, y: pulse.y - 2.5, width: 5, height: 5)),
+                             with: .color(color))
+                for node in [from, to] {
+                    context.stroke(Path(ellipseIn: CGRect(x: node.x - 3.5, y: node.y - 3.5, width: 7, height: 7)),
+                                   with: .color(color.opacity(0.9)), lineWidth: 1)
+                }
             }
         }
         .frame(width: width, height: height)
+        }
         .allowsHitTesting(false)
+    }
+
+    /// Point on a cubic Bezier curve at `t` (0...1).
+    static func bezierPoint(_ p0: CGPoint, _ p1: CGPoint, _ p2: CGPoint, _ p3: CGPoint, t: CGFloat) -> CGPoint {
+        let u = 1 - t
+        let a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
+        return CGPoint(
+            x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+            y: a * p0.y + b * p1.y + c * p2.y + d * p3.y
+        )
     }
 
     // MARK: - Inspector
@@ -544,6 +618,55 @@ struct AddDependencySheet: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// Progress fill for a bar. It grows in when the row first appears, and an open item
+/// carries a slow sheen, like a live status board. The sheen stops under reduce motion.
+struct AnimatedProgressFill: View {
+    let width: CGFloat
+    let fraction: CGFloat
+    let tint: Color
+    let reduceMotion: Bool
+
+    @State private var shown: CGFloat = 0
+
+    private var isOpen: Bool { fraction > 0 && fraction < 1 }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(tint.opacity(0.9))
+                .frame(width: width * shown)
+            if isOpen && !reduceMotion {
+                SwiftUI.TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                    Canvas { context, size in
+                        let fillWidth = size.width * shown
+                        guard fillWidth > 0 else { return }
+                        let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
+                        let x = (fillWidth + 40) * CGFloat(phase) - 20
+                        let band = CGRect(x: x, y: 0, width: 18, height: size.height)
+                        context.clip(to: Path(roundedRect: CGRect(x: 0, y: 0, width: fillWidth, height: size.height), cornerRadius: 6))
+                        context.fill(
+                            Path(band),
+                            with: .linearGradient(
+                                Gradient(colors: [.white.opacity(0), .white.opacity(0.35), .white.opacity(0)]),
+                                startPoint: CGPoint(x: band.minX, y: 0),
+                                endPoint: CGPoint(x: band.maxX, y: 0)
+                            )
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(width: width, height: 24, alignment: .leading)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { shown = fraction }
+        }
+        .onChange(of: fraction) { _, newValue in
+            withAnimation(.easeOut(duration: 0.6)) { shown = newValue }
         }
     }
 }
