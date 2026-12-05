@@ -40,7 +40,8 @@ struct KanbanBoardView: View {
     @State private var onlyMine = false
     @State private var recentOnly = false
     @State private var collapsedLanes: Set<String> = []
-    @State private var showingCreate = false
+    @State private var createType: WorkItemType?
+    @State private var blockedMessage: String?
     /// The board's name, editable from the Rename action. Shown as the window title.
     @AppStorage("kyjue.boardTitle") private var boardTitle = "Kanban Board"
     @State private var renaming = false
@@ -143,7 +144,14 @@ struct KanbanBoardView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Work Item", systemImage: "plus") { showingCreate = true }
+                Menu {
+                    ForEach(WorkItemType.allCases) { type in
+                        Button(type.description, systemImage: type.symbolName) { createType = type }
+                    }
+                } label: {
+                    Label("New", systemImage: "plus")
+                }
+                .help("Create a work item of any type")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Rename Board", systemImage: "pencil") {
@@ -162,8 +170,16 @@ struct KanbanBoardView: View {
         } message: {
             Text("Choose a name for this board.")
         }
-        .sheet(isPresented: $showingCreate) {
-            CreateWorkItemSheet(project: project)
+        .sheet(item: $createType) { type in
+            CreateWorkItemSheet(project: project, defaultType: type)
+        }
+        .alert("Can't move to Done", isPresented: Binding(
+            get: { blockedMessage != nil },
+            set: { if !$0 { blockedMessage = nil } }
+        )) {
+            Button("OK") { blockedMessage = nil }
+        } message: {
+            Text(blockedMessage ?? "")
         }
     }
 
@@ -374,6 +390,13 @@ struct KanbanBoardView: View {
                 .draggable(item.id.uuidString) {
                     BoardCard(item: item).frame(width: 240)
                 }
+                .contextMenu {
+                    Menu("Move to") {
+                        ForEach(columns.filter { $0 != item.status }) { target in
+                            Button(target.description) { move(item, to: target) }
+                        }
+                    }
+                }
             }
         }
         .frame(width: columnWidth - 16, alignment: .top)
@@ -408,7 +431,13 @@ struct KanbanBoardView: View {
             let item = project.items.first(where: { $0.id == uuid })
         else { return false }
 
-        WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+        move(item, to: status)
         return true
+    }
+
+    /// Moves a card to a column. A move to Done that skips a required field is refused and explained.
+    private func move(_ item: WorkItem, to status: WorkItemStatus) {
+        let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+        if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item) }
     }
 }

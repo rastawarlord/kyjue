@@ -20,6 +20,7 @@ enum WorkItemService {
         labels: [String] = [],
         dueDate: Date? = nil,
         parent: WorkItem? = nil,
+        draft: WorkItemDraft = WorkItemDraft(),
         context: ModelContext
     ) -> WorkItem {
         let allocated = project.allocateItemNumber()
@@ -39,6 +40,7 @@ enum WorkItemService {
         context.insert(item)
         item.project = project
         item.parent = parent
+        item.apply(draft)
         record(field: "Created", from: "", to: item.itemKey, on: item, context: context)
         return item
     }
@@ -60,9 +62,12 @@ enum WorkItemService {
     }
 
     /// Status changes also keep resolution in step: Done sets resolution, reopening clears it.
-    static func changeStatus(of item: WorkItem, to newStatus: WorkItemStatus, context: ModelContext) {
+    /// Returns false, and changes nothing, when moving to Done would skip a required field.
+    @discardableResult
+    static func changeStatus(of item: WorkItem, to newStatus: WorkItemStatus, context: ModelContext) -> Bool {
         let oldStatus = item.status
-        guard oldStatus != newStatus else { return }
+        guard oldStatus != newStatus else { return true }
+        if newStatus == .done, !WorkItemRules.missingForDone(item).isEmpty { return false }
         let oldResolution = item.resolution
 
         item.status = newStatus
@@ -79,6 +84,7 @@ enum WorkItemService {
         if oldResolution != item.resolution {
             record(field: "Resolution", from: oldResolution.description, to: item.resolution.description, on: item, context: context)
         }
+        return true
     }
 
     static func addComment(_ body: String, to item: WorkItem, context: ModelContext) {

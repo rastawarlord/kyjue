@@ -9,7 +9,7 @@ struct WorkItemListView: View {
     @State private var typeFilter: WorkItemType?
     @State private var priorityFilter: WorkItemPriority?
     @State private var statusFilter: WorkItemStatus?
-    @State private var showingCreate = false
+    @State private var createType: WorkItemType?
 
     private var sortedItems: [WorkItem] {
         project.items.sorted { $0.numericId < $1.numericId }
@@ -61,16 +61,23 @@ struct WorkItemListView: View {
         .searchable(text: $searchText, prompt: "Search key, summary, or labels")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Work Item", systemImage: "plus") { showingCreate = true }
+                Menu {
+                    ForEach(WorkItemType.allCases) { type in
+                        Button(type.description, systemImage: type.symbolName) { createType = type }
+                    }
+                } label: {
+                    Label("New", systemImage: "plus")
+                }
+                .help("Create a work item of any type")
             }
         }
-        .sheet(isPresented: $showingCreate) {
-            CreateWorkItemSheet(project: project)
+        .sheet(item: $createType) { type in
+            CreateWorkItemSheet(project: project, defaultType: type)
         }
         .overlay {
             if filteredItems.isEmpty {
                 if searchText.isEmpty && !hasActiveFilters {
-                    ContentUnavailableView("No Work Items", systemImage: "tray", description: Text("Tap + to create the first one."))
+                    ContentUnavailableView("No Work Items", systemImage: "tray", description: Text("Choose New to create the first one."))
                 } else {
                     ContentUnavailableView.search(text: searchText)
                 }

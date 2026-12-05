@@ -110,3 +110,34 @@ enum WorkItemResolution: String, Codable, CaseIterable, Identifiable, Sendable, 
         }
     }
 }
+
+/// Bug severity, color-coded in the UI: Critical red, High orange, Medium yellow, Low green.
+enum BugSeverity: String, Codable, CaseIterable, Identifiable, Sendable, CustomStringConvertible {
+    case critical, high, medium, low
+
+    var id: String { rawValue }
+
+    var description: String {
+        switch self {
+        case .critical: "Critical"
+        case .high: "High"
+        case .medium: "Medium"
+        case .low: "Low"
+        }
+    }
+}
+
+/// Which estimate a ticket type carries (agile practice: points for Story, hours for Task and Sub-task).
+enum EstimateKind: Sendable {
+    case storyPoints, hours, none
+}
+
+extension WorkItemType {
+    var estimateKind: EstimateKind {
+        switch self {
+        case .story: .storyPoints
+        case .task, .subtask: .hours
+        case .epic, .bug, .changeRequest, .job: .none
+        }
+    }
+}

@@ -69,6 +69,11 @@ struct WorkItemDetailView: View {
                 )) {
                     ForEach(WorkItemStatus.allCases) { Text($0.description).tag($0) }
                 }
+                if !WorkItemRules.missingForDone(item).isEmpty {
+                    Label("Add acceptance criteria before moving to Done.", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 Picker("Sprint", selection: Binding(
                     get: { item.sprint?.id },
                     set: { id in
@@ -126,8 +131,11 @@ struct WorkItemDetailView: View {
                 }
             }
 
+            WorkItemTypeDetailSections(item: item)
             labelsSection
-            descriptionSection
+            if item.type == .epic || item.type == .task || !item.details.isEmpty {
+                descriptionSection
+            }
             childrenSection
             activitySection
         }
@@ -203,6 +211,7 @@ struct WorkItemDetailView: View {
                         isEditingDescription = false
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(!WorkItemRules.fitsLongText(descriptionDraft))
                 }
             } else {
                 MarkdownText(source: item.details)
@@ -240,12 +249,14 @@ struct WorkItemDetailView: View {
                     }
                 }
             }
-            HStack {
-                TextField("Add sub-task", text: $newSubtaskTitle)
-                    .onSubmit(addSubtask)
-                Button("Add Sub-task", systemImage: "plus", action: addSubtask)
-                    .labelStyle(.iconOnly)
-                    .disabled(newSubtaskTitle.trimmed.isEmpty)
+            if WorkItemRules.subtaskParentTypes.contains(item.type) {
+                HStack {
+                    TextField("Add sub-task", text: $newSubtaskTitle)
+                        .onSubmit(addSubtask)
+                    Button("Add Sub-task", systemImage: "plus", action: addSubtask)
+                        .labelStyle(.iconOnly)
+                        .disabled(newSubtaskTitle.trimmed.isEmpty)
+                }
             }
         } header: {
             Text("Sub-tasks & Child Items")

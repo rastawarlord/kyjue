@@ -55,6 +55,8 @@ struct KyjueMacCommands: Commands {
             Button("Move to In Progress") { sendItem(.setStatus(.inProgress)) }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(selectedItem == nil)
+            Button("Move to Review") { sendItem(.setStatus(.review)) }
+                .disabled(selectedItem == nil)
             Divider()
             Button("Add Blocker…") { sendItem(.addBlocker) }
                 .keyboardShortcut("b", modifiers: [.command, .option])

@@ -49,6 +49,7 @@ struct MainNavigationView: View {
     @State private var showingNewWorkItem = false
     @State private var dependencyRequest: DependencyRequest?
     @State private var projectPickerOpen = false
+    @State private var blockedMessage: String?
 
     /// Mac and iPad always use the sidebar layout; iPhone uses tabs in compact width.
     private var usesSplitLayout: Bool {
@@ -64,7 +65,8 @@ struct MainNavigationView: View {
         guard let item = selectedProject?.items.first(where: { $0.id == command.itemID }) else { return }
         switch command.action {
         case .setStatus(let status):
-            WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+            let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+            if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item) }
         case .addBlocker:
             dependencyRequest = DependencyRequest(anchorID: item.id, direction: .selectedIsBlocked)
         case .addBlocked:
@@ -94,6 +96,14 @@ struct MainNavigationView: View {
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                     .help("Settings")
             }
+        }
+        .alert("Can't move to Done", isPresented: Binding(
+            get: { blockedMessage != nil },
+            set: { if !$0 { blockedMessage = nil } }
+        )) {
+            Button("OK") { blockedMessage = nil }
+        } message: {
+            Text(blockedMessage ?? "")
         }
         .sheet(isPresented: $showingNewProject) {
             CreateProjectSheet { project in

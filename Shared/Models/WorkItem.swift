@@ -30,6 +30,35 @@ final class WorkItem {
     var targetStart: Date? = nil
     var targetEnd: Date? = nil
 
+    // Type-specific fields. Each is used only by the types named in docs/ticket-types.md.
+    /// Epic: goal.
+    var goal = ""
+    /// Story: "As a… I want… so that…".
+    var userStory = ""
+    /// Story: required before Done.
+    var acceptanceCriteria = ""
+    /// Story only.
+    var storyPoints: Int? = nil
+    /// Task and Sub-task only.
+    var hoursEstimate: Double? = nil
+    /// Bug.
+    var stepsToReproduce = ""
+    var expectedResult = ""
+    var actualResult = ""
+    var affectedVersion = ""
+    var severity: BugSeverity? = nil
+    /// Change Request.
+    var changeReason = ""
+    var changeImpact = ""
+    var changeRisk = ""
+    var rollbackPlan = ""
+    var approver = ""
+    var plannedDate: Date? = nil
+    /// Job.
+    var schedule = ""
+    var inputsOutputs = ""
+    var runbookLink = ""
+
     var project: Project?
     var parent: WorkItem?
     var sprint: Sprint?
@@ -86,6 +115,32 @@ final class WorkItem {
         self.createdAt = now
         self.updatedAt = now
         self.dueDate = dueDate
+    }
+
+    /// Copies the type-specific values entered on the create form.
+    func apply(_ draft: WorkItemDraft) {
+        goal = draft.goal
+        targetStart = draft.targetStart
+        targetEnd = draft.targetEnd
+        environment = draft.environment
+        userStory = draft.userStory
+        acceptanceCriteria = draft.acceptanceCriteria
+        storyPoints = draft.storyPoints
+        hoursEstimate = draft.hoursEstimate
+        stepsToReproduce = draft.stepsToReproduce
+        expectedResult = draft.expectedResult
+        actualResult = draft.actualResult
+        affectedVersion = draft.affectedVersion
+        severity = draft.severity
+        changeReason = draft.changeReason
+        changeImpact = draft.changeImpact
+        changeRisk = draft.changeRisk
+        rollbackPlan = draft.rollbackPlan
+        approver = draft.approver
+        plannedDate = draft.plannedDate
+        schedule = draft.schedule
+        inputsOutputs = draft.inputsOutputs
+        runbookLink = draft.runbookLink
     }
 
     /// Derived from `status`, so the two can never disagree.
