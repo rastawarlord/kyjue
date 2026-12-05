@@ -1,0 +1,46 @@
+name: macOS build and unit tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build KyjueMac and run unit tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen (MIT licensed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo yonaskolb/XcodeGen --pattern 'xcodegen.zip' --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build KyjueMac
+        run: |
+          xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Run unit tests
+        run: |
+          xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:KyjueMacTests \
+            test
