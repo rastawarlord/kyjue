@@ -37,6 +37,25 @@ struct WorkItemListView: View {
         sortedItems.filter { matchesFilters($0) && matchesSearch($0) }
     }
 
+    /// Filtered items in sections: "No sprint" first, then each sprint in date order.
+    private var groups: [BacklogGroup] {
+        let items = filteredItems
+        let sprints = project.sprints.sorted { $0.startDate < $1.startDate }
+        let sprintIDs = Set(sprints.map(\.id))
+        var result: [BacklogGroup] = []
+        let loose = items.filter { item in item.sprint.map { !sprintIDs.contains($0.id) } ?? true }
+        if !loose.isEmpty {
+            result.append(BacklogGroup(id: "none", title: "No sprint", items: loose))
+        }
+        for sprint in sprints {
+            let inSprint = items.filter { $0.sprint?.id == sprint.id }
+            if !inSprint.isEmpty {
+                result.append(BacklogGroup(id: sprint.id.uuidString, title: sprint.name, items: inSprint))
+            }
+        }
+        return result
+    }
+
     private var hasActiveFilters: Bool {
         typeFilter != nil || priorityFilter != nil || statusFilter != nil
     }
@@ -65,26 +84,39 @@ struct WorkItemListView: View {
             }
 
             Section {
-                ForEach(filteredItems) { item in
-                    NavigationLink {
-                        WorkItemDetailView(item: item)
-                    } label: {
-                        WorkItemRow(item: item)
-                    }
-                    .contextMenu {
-                        if let active = SprintService.activeSprint(in: project), item.sprint?.id != active.id {
-                            Button("Add to \(active.name)") {
-                                SprintService.assign(item, to: active, context: modelContext)
+                BacklogColumnHeader()
+            }
+            .listRowBackground(Color.clear)
+
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        NavigationLink {
+                            WorkItemDetailView(item: item)
+                        } label: {
+                            WorkItemRow(item: item)
+                        }
+                        .contextMenu {
+                            if let active = SprintService.activeSprint(in: project), item.sprint?.id != active.id {
+                                Button("Add to \(active.name)") {
+                                    SprintService.assign(item, to: active, context: modelContext)
+                                }
+                            }
+                            if item.sprint != nil {
+                                Button("Remove from Sprint") {
+                                    SprintService.assign(item, to: nil, context: modelContext)
+                                }
                             }
                         }
-                        if item.sprint != nil {
-                            Button("Remove from Sprint") {
-                                SprintService.assign(item, to: nil, context: modelContext)
-                            }
-                        }
                     }
+                    .onDelete { delete(group.items, at: $0) }
+                } header: {
+                    HStack {
+                        Text(group.title)
+                        Text("\(group.items.count)").foregroundStyle(.secondary)
+                    }
+                    .font(Appearance.base(.caption).weight(.semibold))
                 }
-                .onDelete(perform: delete)
             }
         }
         .groupedListStyle()
@@ -179,9 +211,9 @@ struct WorkItemListView: View {
         .foregroundStyle(active ? KyjuePalette.blue : Color.primary)
     }
 
-    private func delete(at offsets: IndexSet) {
+    private func delete(_ items: [WorkItem], at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(filteredItems[index])
+            modelContext.delete(items[index])
         }
     }
 }
@@ -200,4 +232,11 @@ enum BacklogSort: String, CaseIterable, Identifiable {
         case .newest: "Newest First"
         }
     }
+}
+
+/// One section of the Backlog: a sprint, or the items with no sprint.
+struct BacklogGroup: Identifiable {
+    let id: String
+    let title: String
+    let items: [WorkItem]
 }

@@ -7,8 +7,6 @@ import OSLog
 struct HomeDashboardView: View {
     @Environment(\.modelContext) private var modelContext
     let project: Project
-    /// True when the description editor is open. A blank description stays hidden unless this is on.
-    @State private var showDescriptionEditor = false
 
     private var items: [WorkItem] { project.items }
 
@@ -215,7 +213,7 @@ struct HomeDashboardView: View {
     // MARK: - Header and stats
 
     /// The project name and an optional description. Both are editable by any signed-in user.
-    /// A blank description shows nothing below the title; the pencil opens the description field.
+    /// A blank description shows only a pencil icon; click it to type, and the change saves when you click away.
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -224,24 +222,20 @@ struct HomeDashboardView: View {
                 }
                 .font(Appearance.base(.largeTitle).bold())
                 .textFieldStyle(.plain)
-                if project.projectDescription.isEmpty && !showDescriptionEditor {
-                    Button {
-                        showDescriptionEditor = true
-                    } label: {
-                        Image(systemName: "pencil")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Add a description")
-                }
             }
-            if !project.projectDescription.isEmpty || showDescriptionEditor {
-                CommittedTextField(title: "Description", value: project.projectDescription, axis: .vertical, allowEmpty: true) { value in
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "pencil")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                CommittedTextField(title: "", value: project.projectDescription, axis: .vertical, allowEmpty: true) { value in
                     saveProjectChange { project.projectDescription = value }
-                    if value.isEmpty { showDescriptionEditor = false }
                 }
                 .foregroundStyle(.secondary)
                 .textFieldStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Project description")
+                .help("Click to edit the description. Changes save when you click away.")
             }
         }
     }

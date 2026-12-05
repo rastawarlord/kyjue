@@ -24,6 +24,35 @@ struct StatusBadge: View {
     }
 }
 
+/// Column widths shared by the Backlog column labels and every row, so they line up.
+enum BacklogColumn {
+    static let spacing: CGFloat = 10
+    static let icon: CGFloat = 20
+    static let key: CGFloat = 84
+    static let status: CGFloat = 110
+    static let priority: CGFloat = 100
+    static let sprint: CGFloat = 120
+    static let assignee: CGFloat = 130
+}
+
+/// Labels above the Backlog rows. Same columns as `WorkItemRow`.
+struct BacklogColumnHeader: View {
+    var body: some View {
+        HStack(spacing: BacklogColumn.spacing) {
+            Color.clear.frame(width: BacklogColumn.icon)
+            Text("Key").frame(width: BacklogColumn.key, alignment: .leading)
+            Text("Summary").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Status").frame(width: BacklogColumn.status, alignment: .leading)
+            Text("Priority").frame(width: BacklogColumn.priority, alignment: .leading)
+            Text("Sprint").frame(width: BacklogColumn.sprint, alignment: .leading)
+            Text("Assignee").frame(width: BacklogColumn.assignee, alignment: .leading)
+        }
+        .font(Appearance.base(.caption).weight(.semibold))
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// One line per work item: type, key, summary, status, priority, sprint, assignee.
 /// Single lines let a long backlog fit on screen; the summary is the only column that shrinks.
 struct WorkItemRow: View {
@@ -35,31 +64,33 @@ struct WorkItemRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: BacklogColumn.spacing) {
             Image(systemName: item.type.symbolName)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: BacklogColumn.icon)
                 .accessibilityLabel(item.type.description)
             Text(item.itemKey)
                 .font(Appearance.base(.caption).monospaced())
                 .foregroundStyle(.secondary)
-                .frame(width: 84, alignment: .leading)
+                .frame(width: BacklogColumn.key, alignment: .leading)
             Text(item.summary)
                 .font(Appearance.base(.body))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             StatusBadge(status: item.status)
+                .frame(width: BacklogColumn.status, alignment: .leading)
             PriorityBadge(priority: item.priority)
+                .frame(width: BacklogColumn.priority, alignment: .leading)
             Text(item.sprint?.name ?? "Backlog")
                 .font(Appearance.base(.caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(width: 120, alignment: .leading)
+                .frame(width: BacklogColumn.sprint, alignment: .leading)
             Text(assigneeText)
                 .font(Appearance.base(.caption))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(width: 130, alignment: .leading)
+                .frame(width: BacklogColumn.assignee, alignment: .leading)
         }
         .padding(.vertical, 3)
     }
