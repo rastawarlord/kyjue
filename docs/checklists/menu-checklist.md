@@ -132,6 +132,12 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.31 | Recent Activity and Epic Progress cards share the same top line, minimum height, and padding | WIP | B | Built in build 026. Check on screen. |
 | 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | NEEDS YOU | | Asked. |
 | 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | PASS | F | Size control removed from Appearance. |
+| 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | WIP | B | Built in build 027. Check on screen. |
+| 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | WIP | B | Built in build 027. Layout is saved per account. |
+| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | WIP | B | Built in build 027. Saved per account. |
+| 3.37 | Recent Activity scrolls inside its card | WIP | B | Built in build 027. |
+| 3.38 | Reset Card Layout returns Home to the default order and sizes | WIP | B | Built in build 027. |
+| 3.39 | Card layout is included in backups and restored with the account | NOT TRIED | | Accounts are not restored yet (see 1.x). Decide whether the layout should be part of the account backup. |
 | 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | WIP | B | Built in build 024. Check the column widths on screen. |
 | 3.25 | "Due soon" tile kept | PASS | F | You confirmed keeping it. |
 

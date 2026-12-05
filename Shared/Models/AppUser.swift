@@ -35,6 +35,8 @@ final class AppUser {
     var recentProjectIDs: [String] = []
     /// Size in points for every card title on Home. 20 by default, so it is larger than body text.
     var cardTitleSize: Double = 20
+    /// Home card order, size, and width for this account, as JSON (see HomeCardLayout). Empty means the default layout.
+    var cardLayoutJSON: String = ""
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username

@@ -16,12 +16,30 @@ struct HomeDashboardView: View {
     /// Card title size for the signed-in account. Every card title uses it.
     private var cardTitleSize: Double { AuthSession.shared.current?.cardTitleSize ?? HomeTitleStyle.defaultSize }
 
-    /// Title for every card on Home: one size, bold, larger than body text.
-    private func cardTitle(_ text: String, color: Color = .primary, alignment: Alignment = .leading) -> some View {
-        Text(text)
-            .font(Appearance.system(size: cardTitleSize, weight: .bold))
-            .foregroundStyle(color)
-            .frame(maxWidth: .infinity, alignment: alignment)
+    /// The saved card order and sizes for the signed-in account.
+    private var cards: [HomeCardSetting] {
+        HomeCardLayout.decode(AuthSession.shared.current?.cardLayoutJSON ?? "")
+    }
+
+    private func saveCards(_ newCards: [HomeCardSetting]) {
+        guard let user = AuthSession.shared.current else { return }
+        user.cardLayoutJSON = HomeCardLayout.encode(newCards)
+        do {
+            try modelContext.save()
+        } catch {
+            Self.homeLog.error("Could not save card layout: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func updateCard(_ changed: HomeCardSetting) {
+        var all = cards
+        guard let index = all.firstIndex(where: { $0.id == changed.id }) else { return }
+        all[index] = changed
+        saveCards(all)
+    }
+
+    private func dropCard(_ id: HomeCardID, before target: HomeCardID) {
+        saveCards(HomeCardLayout.move(id, before: target, in: cards))
     }
 
     private var openCount: Int { items.filter { $0.status != .done }.count }
@@ -86,13 +104,22 @@ struct HomeDashboardView: View {
                 header
                 statTiles
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16)], spacing: 16) {
-                    card("Status Overview") { statusChart }
-                    card("Created vs Resolved (8 weeks)") { flowChart }
-                    card("Work Items Types") { typeChart }
-                    activityCard
+                VStack(spacing: 16) {
+                    ForEach(Array(HomeCardLayout.rows(cards).enumerated()), id: \.offset) { _, row in
+                        HStack(alignment: .top, spacing: 16) {
+                            ForEach(row) { setting in
+                                cardView(setting)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
                 }
-                epicCard
+                HStack {
+                    Spacer()
+                    Button("Reset Card Layout") { saveCards(HomeCardLayout.defaultCards) }
+                        .buttonStyle(.link)
+                        .help("Put the cards back in their default order and sizes")
+                }
             }
             .padding(24)
         }
@@ -154,17 +181,26 @@ struct HomeDashboardView: View {
 
     // MARK: - Cards
 
-    private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            cardTitle(title)
-            content()
+    /// One movable, resizable card. Each card gets its title size and color from the account and Settings.
+    private func cardView(_ setting: HomeCardSetting) -> some View {
+        let isActivity = setting.id == .activity
+        return HomeCardFrame(
+            setting: setting,
+            title: setting.id.title,
+            titleSize: cardTitleSize,
+            titleColor: isActivity ? HomeTitleStyle.color(from: activityColorHex) : .primary,
+            centerTitle: isActivity,
+            onChange: updateCard,
+            onDropCard: { dropCard($0, before: setting.id) }
+        ) {
+            switch setting.id {
+            case .status: statusChart
+            case .flow: flowChart
+            case .types: typeChart
+            case .activity: ScrollView { activityTable }
+            case .epics: ScrollView { epicList }
+            }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(Color.appCardBackground)
-        )
     }
 
     private var statusChart: some View {
@@ -244,27 +280,7 @@ struct HomeDashboardView: View {
     }
 
     /// Full-width card for epic progress.
-    private var epicCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            cardTitle("Epic Progress")
-            epicList
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
-    }
-
-    /// Recent activity as a table: when, ticket, who, and what changed.
-    private var activityCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            cardTitle("Recent Activity", color: HomeTitleStyle.color(from: activityColorHex), alignment: .center)
-            activityTable
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
-    }
-
+    /// Recent activity as a table: when, ticket, who, and what changed. Scrolls inside its card.
     @ViewBuilder
     private var activityTable: some View {
         if recentActivity.isEmpty {
