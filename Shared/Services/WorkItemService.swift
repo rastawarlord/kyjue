@@ -87,6 +87,43 @@ enum WorkItemService {
         return true
     }
 
+    /// Sets the approver. Changing the approver clears an approval already given.
+    static func setApprover(_ value: String, of item: WorkItem, context: ModelContext) {
+        guard value != item.approver else { return }
+        let hadApproval = item.approvedAt != nil
+        change(item, \.approver, to: value, field: "Approver", context: context) { $0.isEmpty ? "None" : $0 }
+        if hadApproval {
+            item.approvedBy = ""
+            item.approvedAt = nil
+            record(field: "Approval", from: "Approved", to: "Cleared", on: item, context: context)
+        }
+    }
+
+    /// Records approval. Only the named approver can approve. Returns false when not allowed.
+    @discardableResult
+    static func approve(_ item: WorkItem, context: ModelContext) -> Bool {
+        guard item.approvedAt == nil, canApprove(item) else { return false }
+        item.approvedBy = currentUser
+        item.approvedAt = .now
+        item.updatedAt = .now
+        record(field: "Approval", from: "Pending", to: "Approved by \(currentUser)", on: item, context: context)
+        return true
+    }
+
+    static func canApprove(_ item: WorkItem) -> Bool {
+        let approver = item.approver.trimmed
+        return !approver.isEmpty && currentUser.caseInsensitiveCompare(approver) == .orderedSame
+    }
+
+    /// Sets the parent: a Story or Task for a sub-task, an Epic for other child types.
+    static func setParent(_ parent: WorkItem?, of item: WorkItem, context: ModelContext) {
+        guard item.parent?.id != parent?.id else { return }
+        let old = item.parent?.itemKey ?? "None"
+        item.parent = parent
+        item.updatedAt = .now
+        record(field: "Parent", from: old, to: parent?.itemKey ?? "None", on: item, context: context)
+    }
+
     static func addComment(_ body: String, to item: WorkItem, context: ModelContext) {
         let text = body.trimmed
         guard !text.isEmpty else { return }

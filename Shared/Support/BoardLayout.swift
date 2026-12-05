@@ -3,7 +3,7 @@ import CoreGraphics
 /// Pure layout rules for the Kanban board, kept separate from the view so they can be tested.
 enum BoardLayout {
     static let laneTitleWidth: CGFloat = 220
-    static let minColumnWidth: CGFloat = 260
+    static let minColumnWidth: CGFloat = 200
 
     /// Columns share the width left after the swimlane title column. Never narrower than `minColumnWidth`;
     /// below that the board scrolls sideways instead of squeezing the cards.

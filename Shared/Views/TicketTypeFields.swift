@@ -38,6 +38,7 @@ struct TicketTypeFields: View {
             Text("User story")
         } footer: {
             Text("As a… I want… so that…")
+                .fixedSize(horizontal: false, vertical: true)
         }
         Section {
             TextEditor(text: $draft.acceptanceCriteria).frame(minHeight: 100)
@@ -48,6 +49,7 @@ struct TicketTypeFields: View {
             Text("Acceptance criteria (required)")
         } footer: {
             Text("Required to create, and must be filled in before the story can be Done.")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -114,18 +116,6 @@ struct TicketTypeFields: View {
         if let date = binding.wrappedValue {
             DatePicker(title, selection: Binding(get: { date }, set: { binding.wrappedValue = $0 }), displayedComponents: .date)
                 .labelsHidden()
-        }
-    }
-}
-
-extension BugSeverity {
-    /// Severity colors from the agreed scheme: Critical red, High orange, Medium yellow, Low green.
-    var color: Color {
-        switch self {
-        case .critical: .red
-        case .high: .orange
-        case .medium: .yellow
-        case .low: .green
         }
     }
 }

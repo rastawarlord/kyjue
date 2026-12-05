@@ -53,6 +53,8 @@ final class WorkItem {
     var changeRisk = ""
     var rollbackPlan = ""
     var approver = ""
+    var approvedBy = ""
+    var approvedAt: Date? = nil
     var plannedDate: Date? = nil
     /// Job.
     var schedule = ""

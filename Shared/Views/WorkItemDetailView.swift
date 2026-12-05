@@ -19,6 +19,17 @@ struct WorkItemDetailView: View {
         var id: String { rawValue }
     }
 
+    /// Sub-tasks: Stories and Tasks in the project. Other epic-child types: Epics. Never the item itself.
+    private var parentCandidates: [WorkItem] {
+        (item.project?.items ?? [])
+            .filter { candidate in
+                candidate.id != item.id && (item.type == .subtask
+                    ? WorkItemRules.subtaskParentTypes.contains(candidate.type)
+                    : candidate.type == .epic)
+            }
+            .sorted { $0.numericId < $1.numericId }
+    }
+
     private var sortedChildren: [WorkItem] {
         item.children.sorted { $0.numericId < $1.numericId }
     }
@@ -70,9 +81,22 @@ struct WorkItemDetailView: View {
                     ForEach(WorkItemStatus.allCases) { Text($0.description).tag($0) }
                 }
                 if !WorkItemRules.missingForDone(item).isEmpty {
-                    Label("Add acceptance criteria before moving to Done.", systemImage: "exclamationmark.triangle")
+                    Label("Required before Done: \(WorkItemRules.missingForDone(item).joined(separator: ", "))", systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundStyle(.orange)
+                }
+                if item.type == .subtask || WorkItemRules.epicChildTypes.contains(item.type) {
+                    Picker(item.type == .subtask ? "Parent" : "Parent epic", selection: Binding(
+                        get: { item.parent?.id },
+                        set: { id in
+                            WorkItemService.setParent(parentCandidates.first { $0.id == id }, of: item, context: modelContext)
+                        }
+                    )) {
+                        Text(item.type == .subtask ? "None" : "No parent epic").tag(nil as UUID?)
+                        ForEach(parentCandidates) { candidate in
+                            Text("\(candidate.itemKey) \(candidate.summary)").tag(Optional(candidate.id))
+                        }
+                    }
                 }
                 Picker("Sprint", selection: Binding(
                     get: { item.sprint?.id },

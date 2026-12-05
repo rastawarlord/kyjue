@@ -1,9 +1,12 @@
 import SwiftUI
+import OSLog
 import SwiftData
 
 /// Settings window (Kyjue > Settings…, ⌘,, or the gear button in any window).
 struct KyjueMacSettings: View {
     @Query(sort: \AppUser.username) private var users: [AppUser]
+    @Query(sort: \Project.name) private var projects: [Project]
+    @AppStorage("kyjue.selectedProjectID") private var selectedProjectID = ""
     @State private var session = AuthSession.shared
     @State private var showingNewAccount = false
     @Environment(\.modelContext) private var modelContext
@@ -14,6 +17,8 @@ struct KyjueMacSettings: View {
         TabView {
             generalTab
                 .tabItem { Label("General", systemImage: "gearshape") }
+            workflowTab
+                .tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
             accountTab
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
             if actor?.role.canManageAccounts == true {
@@ -48,6 +53,42 @@ struct KyjueMacSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Per-project workflow options. Applies to the project selected in the main window.
+    private var workflowTab: some View {
+        Form {
+            Section("Change Requests") {
+                if let project = workflowProject {
+                    Toggle("Require approval before Done", isOn: Binding(
+                        get: { project.requiresChangeRequestApproval },
+                        set: { newValue in
+                            project.requiresChangeRequestApproval = newValue
+                            saveWorkflowChange()
+                        }
+                    ))
+                    Text("Project: \(project.name). When on, a Change Request needs an approver, and that person must record approval before it can move to Done.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Create a project first.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var workflowProject: Project? {
+        projects.first { $0.id.uuidString == selectedProjectID } ?? projects.first
+    }
+
+    private func saveWorkflowChange() {
+        do {
+            try modelContext.save()
+        } catch {
+            Logger(subsystem: "org.kyjue", category: "settings").error("Could not save workflow setting: \(error.localizedDescription)")
+        }
     }
 
     private var accountTab: some View {

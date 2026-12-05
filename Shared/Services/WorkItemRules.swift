@@ -8,6 +8,9 @@ enum WorkItemRules {
     /// A sub-task may only belong to a Story or a Task.
     static let subtaskParentTypes: Set<WorkItemType> = [.story, .task]
 
+    /// These types may belong to an Epic.
+    static let epicChildTypes: Set<WorkItemType> = [.story, .task, .bug, .changeRequest, .job]
+
     /// Names of required fields that are still empty when a ticket is created.
     static func missingForCreate(type: WorkItemType, acceptanceCriteria: String, parent: WorkItem?) -> [String] {
         var missing: [String] = []
@@ -22,8 +25,17 @@ enum WorkItemRules {
 
     /// Names of required fields that are still empty when a ticket is moved to Done.
     static func missingForDone(_ item: WorkItem) -> [String] {
-        guard item.type == .story else { return [] }
-        return item.acceptanceCriteria.trimmed.isEmpty ? ["Acceptance criteria"] : []
+        switch item.type {
+        case .story:
+            return item.acceptanceCriteria.trimmed.isEmpty ? ["Acceptance criteria"] : []
+        case .changeRequest where item.project?.requiresChangeRequestApproval == true:
+            var missing: [String] = []
+            if item.approver.trimmed.isEmpty { missing.append("Approver") }
+            if item.approvedAt == nil { missing.append("Approval") }
+            return missing
+        default:
+            return []
+        }
     }
 
     /// Message shown when a move to Done is refused.

@@ -14,7 +14,7 @@ struct WorkItemTypeDetailSections: View {
         case .task: estimateSection
         case .subtask: estimateSection
         case .bug: bugSection
-        case .changeRequest: changeRequestSection
+        case .changeRequest: changeRequestSections
         case .job: jobSection
         }
     }
@@ -39,6 +39,7 @@ struct WorkItemTypeDetailSections: View {
                 Text("User story")
             } footer: {
                 Text("As a… I want… so that…")
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section {
                 text("Acceptance criteria", \.acceptanceCriteria, axis: .vertical)
@@ -49,6 +50,7 @@ struct WorkItemTypeDetailSections: View {
                 Text("Acceptance criteria")
             } footer: {
                 Text("Required before this story can be Done. Limit 10,000 characters.")
+                    .fixedSize(horizontal: false, vertical: true)
             }
             estimateSection
         }
@@ -80,14 +82,48 @@ struct WorkItemTypeDetailSections: View {
 
     // MARK: - Change Request
 
-    private var changeRequestSection: some View {
-        Section("Change Request") {
-            text("Reason", \.changeReason, axis: .vertical)
-            text("Impact", \.changeImpact, axis: .vertical)
-            text("Risk", \.changeRisk, axis: .vertical)
-            text("Rollback plan", \.rollbackPlan, axis: .vertical)
-            text("Approver", \.approver)
-            optionalDate("Planned date", \.plannedDate)
+    private var changeRequestSections: some View {
+        Group {
+            Section("Change Request") {
+                text("Reason", \.changeReason, axis: .vertical)
+                text("Impact", \.changeImpact, axis: .vertical)
+                text("Risk", \.changeRisk, axis: .vertical)
+                text("Rollback plan", \.rollbackPlan, axis: .vertical)
+                CommittedTextField(title: "Approver", value: item.approver, allowEmpty: true) { value in
+                    WorkItemService.setApprover(value, of: item, context: modelContext)
+                }
+                optionalDate("Planned date", \.plannedDate)
+            }
+            if item.project?.requiresChangeRequestApproval == true {
+                approvalSection
+            }
+        }
+    }
+
+    private var approvalSection: some View {
+        Section {
+            if let approvedAt = item.approvedAt {
+                LabeledContent("Approved by", value: item.approvedBy)
+                LabeledContent("Approved on", value: approvedAt.formatted(date: .abbreviated, time: .shortened))
+            } else if item.approver.trimmed.isEmpty {
+                Text("Name an approver above to request approval.").foregroundStyle(.secondary)
+            } else {
+                Text("Waiting for \(item.approver) to approve.").foregroundStyle(.secondary)
+                Button("Approve") {
+                    WorkItemService.approve(item, context: modelContext)
+                }
+                .disabled(!WorkItemService.canApprove(item))
+                if !WorkItemService.canApprove(item) {
+                    Text("Only \(item.approver) can record this approval.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Approval")
+        } footer: {
+            Text("Required before this Change Request can be Done. Turned on per project in Settings → Workflow.")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -108,19 +144,27 @@ struct WorkItemTypeDetailSections: View {
         switch item.type.estimateKind {
         case .storyPoints:
             Section("Estimate") {
-                CommittedTextField(title: "Story points", value: item.storyPoints.map(String.init) ?? "", allowEmpty: true) { value in
-                    let points = Int(value)
-                    guard value.isEmpty || (points ?? -1) >= 0 else { return }
-                    WorkItemService.change(item, \.storyPoints, to: value.isEmpty ? nil : points, field: "Story Points", context: modelContext) { $0.map { String($0) } ?? "None" }
-                }
+                EstimateRow(
+                    title: "Story points",
+                    current: item.storyPoints.map { String($0) } ?? "",
+                    isValid: { (Int($0).map { $0 >= 0 }) ?? false },
+                    message: "Story points must be a whole number, 0 or more.",
+                    commit: { value in
+                        WorkItemService.change(item, \.storyPoints, to: Int(value), field: "Story Points", context: modelContext) { $0.map { String($0) } ?? "None" }
+                    }
+                )
             }
         case .hours:
             Section("Estimate") {
-                CommittedTextField(title: "Hours", value: item.hoursEstimate.map { String($0) } ?? "", allowEmpty: true) { value in
-                    let hours = Double(value)
-                    guard value.isEmpty || (hours ?? -1) >= 0 else { return }
-                    WorkItemService.change(item, \.hoursEstimate, to: value.isEmpty ? nil : hours, field: "Hours Estimate", context: modelContext) { $0.map { String($0) } ?? "None" }
-                }
+                EstimateRow(
+                    title: "Hours",
+                    current: item.hoursEstimate.map { String($0) } ?? "",
+                    isValid: { (Double($0).map { $0 >= 0 }) ?? false },
+                    message: "Hours must be a number, 0 or more.",
+                    commit: { value in
+                        WorkItemService.change(item, \.hoursEstimate, to: Double(value), field: "Hours Estimate", context: modelContext) { $0.map { String($0) } ?? "None" }
+                    }
+                )
             }
         case .none:
             EmptyView()
@@ -159,5 +203,57 @@ struct WorkItemTypeDetailSections: View {
 
     private static func describeDate(_ date: Date?) -> String {
         date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "None"
+    }
+}
+
+/// One estimate field. It commits on Return or when focus leaves. A bad value stays visible with a message and is not saved.
+struct EstimateRow: View {
+    let title: String
+    let current: String
+    let isValid: (String) -> Bool
+    let message: String
+    let commit: (String) -> Void
+
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField(title, text: $draft)
+                .focused($isFocused)
+                .onSubmit(save)
+                .onChange(of: isFocused) { _, focused in
+                    if !focused { save() }
+                }
+                .onAppear { draft = current }
+            if !isValidDraft {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var isValidDraft: Bool {
+        let text = draft.trimmed
+        return text.isEmpty || isValid(text)
+    }
+
+    private func save() {
+        let text = draft.trimmed
+        guard isValidDraft else { return }
+        if text != current { commit(text) }
+    }
+}
+
+extension BugSeverity {
+    /// Severity colors from the agreed scheme: Critical red, High orange, Medium yellow, Low green.
+    var color: Color {
+        switch self {
+        case .critical: .red
+        case .high: .orange
+        case .medium: .yellow
+        case .low: .green
+        }
     }
 }

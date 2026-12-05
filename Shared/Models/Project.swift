@@ -15,6 +15,8 @@ final class Project {
 
     @Relationship(deleteRule: .cascade, inverse: \WorkItem.project)
     var items: [WorkItem] = []
+    /// When on, a Change Request needs a named approver and that person's approval before Done.
+    var requiresChangeRequestApproval: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \Sprint.project)
     var sprints: [Sprint] = []

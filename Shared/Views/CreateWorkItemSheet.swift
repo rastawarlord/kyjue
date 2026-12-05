@@ -15,6 +15,8 @@ struct CreateWorkItemSheet: View {
     @State private var hasDueDate = false
     @State private var dueDate = Date.now
     @State private var parentID: UUID?
+    @State private var storyPointsText = ""
+    @State private var hoursText = ""
     @State private var draft = WorkItemDraft()
 
     init(project: Project, defaultType: WorkItemType = .task) {
@@ -22,9 +24,14 @@ struct CreateWorkItemSheet: View {
         _type = State(initialValue: defaultType)
     }
 
+    /// Sub-tasks take a Story or Task as parent. Other epic-child types take an Epic.
+    private var hasParent: Bool {
+        type == .subtask || WorkItemRules.epicChildTypes.contains(type)
+    }
+
     private var parentCandidates: [WorkItem] {
         project.items
-            .filter { WorkItemRules.subtaskParentTypes.contains($0.type) }
+            .filter { type == .subtask ? WorkItemRules.subtaskParentTypes.contains($0.type) : $0.type == .epic }
             .sorted { $0.numericId < $1.numericId }
     }
 
@@ -43,8 +50,19 @@ struct CreateWorkItemSheet: View {
             || !WorkItemRules.fitsLongText(draft.userStory)
     }
 
+    private var estimateIsValid: Bool {
+        switch type.estimateKind {
+        case .storyPoints:
+            return storyPointsText.trimmed.isEmpty || (Int(storyPointsText.trimmed).map { $0 >= 0 } ?? false)
+        case .hours:
+            return hoursText.trimmed.isEmpty || (Double(hoursText.trimmed).map { $0 >= 0 } ?? false)
+        case .none:
+            return true
+        }
+    }
+
     private var canCreate: Bool {
-        !summary.trimmed.isEmpty && missing.isEmpty && !hasTooLongText
+        !summary.trimmed.isEmpty && missing.isEmpty && !hasTooLongText && estimateIsValid
     }
 
     private var summaryTitle: String {
@@ -62,9 +80,9 @@ struct CreateWorkItemSheet: View {
                     Picker("Priority", selection: $priority) {
                         ForEach(WorkItemPriority.allCases) { Text($0.description).tag($0) }
                     }
-                    if type == .subtask {
-                        Picker("Parent", selection: $parentID) {
-                            Text("Choose a Story or Task").tag(nil as UUID?)
+                    if hasParent {
+                        Picker(type == .subtask ? "Parent" : "Parent epic", selection: $parentID) {
+                            Text(type == .subtask ? "Choose a Story or Task" : "No parent epic").tag(nil as UUID?)
                             ForEach(parentCandidates) { parent in
                                 Text("\(parent.itemKey) \(parent.summary)").tag(Optional(parent.id))
                             }
@@ -92,15 +110,19 @@ struct CreateWorkItemSheet: View {
                 }
 
                 Section("Labels") {
-                    TextField("Comma-separated labels", text: $labelsText)
+                    TextField("Labels", text: $labelsText, prompt: Text("Comma-separated"))
                         .autocapitalizationNever()
                 }
 
-                if !missing.isEmpty || hasTooLongText {
+                if !missing.isEmpty || hasTooLongText || !estimateIsValid {
                     Section {
                         if !missing.isEmpty {
                             Label("Required: \(missing.joined(separator: ", "))", systemImage: "exclamationmark.triangle")
                                 .foregroundStyle(.orange)
+                        }
+                        if !estimateIsValid {
+                            Label(type.estimateKind == .storyPoints ? "Story points must be a whole number, 0 or more." : "Hours must be a number, 0 or more.", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.red)
                         }
                         if hasTooLongText {
                             Label("A long-text field is over 10,000 characters.", systemImage: "exclamationmark.triangle")
@@ -109,6 +131,8 @@ struct CreateWorkItemSheet: View {
                     }
                 }
             }
+            .frame(minWidth: 560, minHeight: 620)
+            .onChange(of: type) { _, _ in parentID = nil }
             .navigationTitle("Create \(type.description)")
             .inlineNavigationTitle()
             .toolbar {
@@ -128,11 +152,11 @@ struct CreateWorkItemSheet: View {
         switch type.estimateKind {
         case .storyPoints:
             Section("Estimate") {
-                TextField("Story points", value: $draft.storyPoints, format: .number)
+                TextField("Story points", text: $storyPointsText)
             }
         case .hours:
             Section("Estimate") {
-                TextField("Hours", value: $draft.hoursEstimate, format: .number)
+                TextField("Hours", text: $hoursText)
             }
         case .none:
             EmptyView()
@@ -145,6 +169,10 @@ struct CreateWorkItemSheet: View {
             .map { String($0).trimmed }
             .filter { !$0.isEmpty }
 
+        var values = draft
+        values.storyPoints = type == .story ? Int(storyPointsText.trimmed) : nil
+        values.hoursEstimate = (type == .task || type == .subtask) ? Double(hoursText.trimmed) : nil
+
         WorkItemService.createItem(
             in: project,
             type: type,
@@ -154,8 +182,8 @@ struct CreateWorkItemSheet: View {
             assignee: assignee.trimmed,
             labels: labels,
             dueDate: hasDueDate ? dueDate : nil,
-            parent: type == .subtask ? selectedParent : nil,
-            draft: draft,
+            parent: hasParent ? selectedParent : nil,
+            draft: values,
             context: modelContext
         )
         dismiss()
