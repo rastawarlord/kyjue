@@ -9,10 +9,20 @@ struct HomeDashboardView: View {
     let project: Project
     /// True when the description editor is open. A blank description stays hidden unless this is on.
     @State private var showDescriptionEditor = false
-    @AppStorage(KyjueSettingsKey.homeActivityTitleSize) private var activitySizeText = "20"
     @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
 
     private var items: [WorkItem] { project.items }
+
+    /// Card title size for the signed-in account. Every card title uses it.
+    private var cardTitleSize: Double { AuthSession.shared.current?.cardTitleSize ?? HomeTitleStyle.defaultSize }
+
+    /// Title for every card on Home: one size, bold, larger than body text.
+    private func cardTitle(_ text: String, color: Color = .primary, alignment: Alignment = .leading) -> some View {
+        Text(text)
+            .font(Appearance.system(size: cardTitleSize, weight: .bold))
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity, alignment: alignment)
+    }
 
     private var openCount: Int { items.filter { $0.status != .done }.count }
 
@@ -146,8 +156,7 @@ struct HomeDashboardView: View {
 
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(Appearance.base(.headline))
+            cardTitle(title)
             content()
         }
         .padding(16)
@@ -237,22 +246,18 @@ struct HomeDashboardView: View {
     /// Full-width card for epic progress.
     private var epicCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Epic Progress")
-                .font(Appearance.base(.headline))
+            cardTitle("Epic Progress")
             epicList
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
     }
 
     /// Recent activity as a table: when, ticket, who, and what changed.
     private var activityCard: some View {
-        VStack(spacing: 12) {
-            Text("Recent Activity")
-                .font(Appearance.system(size: HomeTitleStyle.size(from: activitySizeText) * 1, weight: .bold))
-                .foregroundStyle(HomeTitleStyle.color(from: activityColorHex))
-                .frame(maxWidth: .infinity, alignment: .center)
+        VStack(alignment: .leading, spacing: 12) {
+            cardTitle("Recent Activity", color: HomeTitleStyle.color(from: activityColorHex), alignment: .center)
             activityTable
         }
         .padding(16)

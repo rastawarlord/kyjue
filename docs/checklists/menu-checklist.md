@@ -127,6 +127,11 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | WIP | B | Built in build 025. Saved with the app settings and included in backups. |
 | 3.27 | Recent Activity title colour is editable in Settings → Appearance (colour picker, default yellow) | WIP | B | Built in build 025. |
 | 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | | Ask before extending. |
+| 3.29 | Every Home card title uses one size, bold, larger than body text (default 20 pt) | WIP | B | Built in build 026. Check on screen. |
+| 3.30 | Card title size is editable per account in Settings → General (14 to 36 pt) and saved to the account | WIP | B | Built in build 026. Saved on the account, not per Mac. |
+| 3.31 | Recent Activity and Epic Progress cards share the same top line, minimum height, and padding | WIP | B | Built in build 026. Check on screen. |
+| 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | NEEDS YOU | | Asked. |
+| 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | PASS | F | Size control removed from Appearance. |
 | 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | WIP | B | Built in build 024. Check the column widths on screen. |
 | 3.25 | "Due soon" tile kept | PASS | F | You confirmed keeping it. |
 

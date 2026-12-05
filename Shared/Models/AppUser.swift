@@ -33,6 +33,8 @@ final class AppUser {
     var logoAnimationEnabled: Bool = true
     /// Project IDs this account opened most recently, newest first (see ProjectRecents).
     var recentProjectIDs: [String] = []
+    /// Size in points for every card title on Home. 20 by default, so it is larger than body text.
+    var cardTitleSize: Double = 20
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username

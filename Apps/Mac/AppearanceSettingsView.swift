@@ -5,23 +5,13 @@ import AppKit
 struct AppearanceSettingsView: View {
     @Bindable private var store = AppearanceStore.shared
 
-    @AppStorage(KyjueSettingsKey.homeActivityTitleSize) private var activitySizeText = "20"
     @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
 
     var body: some View {
         Form {
             Section {
-                LabeledContent("Recent Activity title size") {
-                    HStack {
-                        Slider(value: activitySize, in: 14...36, step: 1)
-                            .frame(width: 180)
-                        Text("\(Int(HomeTitleStyle.size(from: activitySizeText))) pt")
-                            .monospacedDigit()
-                            .frame(width: 48, alignment: .trailing)
-                    }
-                }
                 ColorPicker("Recent Activity title color", selection: activityColor, supportsOpacity: false)
-                Text("Recent Activity title on Home. Default: 20 pt, yellow.")
+                Text("Color of the Recent Activity title on Home. Card title size is set per account in Settings → General.")
                     .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
             } header: {
@@ -167,13 +157,6 @@ extension RGBColor {
 // MARK: - Home title bindings
 
 extension AppearanceSettingsView {
-    private var activitySize: Binding<Double> {
-        Binding(
-            get: { HomeTitleStyle.size(from: activitySizeText) },
-            set: { activitySizeText = String(Int($0.rounded())) }
-        )
-    }
-
     private var activityColor: Binding<Color> {
         Binding(
             get: { HomeTitleStyle.color(from: activityColorHex) },
@@ -182,13 +165,15 @@ extension AppearanceSettingsView {
     }
 }
 
-/// Home title style: stored as text, read back with a safe default.
+/// Home title style. The card title size is per account; the Recent Activity color is per Mac.
 enum HomeTitleStyle {
     static let defaultSize: Double = 20
     static let defaultColorHex = "#FFCC00"
+    /// Card titles may be between these sizes, in points.
+    static let sizeRange: ClosedRange<Double> = 14...36
 
-    static func size(from text: String) -> Double {
-        min(max(Double(text) ?? defaultSize, 14), 36)
+    static func clampedSize(_ value: Double) -> Double {
+        min(max(value, sizeRange.lowerBound), sizeRange.upperBound)
     }
 
     static func color(from hex: String) -> Color {

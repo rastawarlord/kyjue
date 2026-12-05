@@ -60,6 +60,33 @@ struct KyjueMacSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section {
+                if let actor {
+                    LabeledContent("Card title size") {
+                        HStack {
+                            Slider(value: Binding(
+                                get: { actor.cardTitleSize },
+                                set: { newValue in
+                                    actor.cardTitleSize = HomeTitleStyle.clampedSize(newValue.rounded())
+                                    saveWorkflowChange()
+                                }
+                            ), in: HomeTitleStyle.sizeRange, step: 1)
+                                .frame(width: 180)
+                            Text("\(Int(actor.cardTitleSize)) pt")
+                                .monospacedDigit()
+                                .frame(width: 48, alignment: .trailing)
+                        }
+                    }
+                    Text("Every card title on Home uses this size. Body text is smaller. This is saved to your account.")
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Sign in to change this setting.")
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Home")
+            }
         }
         .formStyle(.grouped)
     }
