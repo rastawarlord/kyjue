@@ -167,21 +167,9 @@ struct MainNavigationView: View {
     /// Project header: a larger, filled card so it reads as a different level from the navigation below.
     private var sidebarHeader: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(KyjuePalette.blue.gradient)
-                .frame(width: 44, height: 44)
-                .overlay {
-                    Text("K")
-                        .font(.title2.bold())
-                        .foregroundStyle(.white)
-                }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Kyjue")
-                    .font(.title3.bold())
-                Text(selectedProject.map { "Project \($0.key)" } ?? "No project")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            AppLogo(size: 44, animated: AuthSession.shared.current?.logoAnimationEnabled ?? true)
+            Text("Kyjue")
+                .font(.title3.bold())
             Spacer(minLength: 0)
         }
         .padding(12)

@@ -6,11 +6,14 @@ struct KyjueMacSettings: View {
     @Query(sort: \AppUser.username) private var users: [AppUser]
     @State private var session = AuthSession.shared
     @State private var showingNewAccount = false
+    @Environment(\.modelContext) private var modelContext
 
     private var actor: AppUser? { session.current }
 
     var body: some View {
         TabView {
+            generalTab
+                .tabItem { Label("General", systemImage: "gearshape") }
             accountTab
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
             if actor?.role.canManageAccounts == true {
@@ -22,6 +25,29 @@ struct KyjueMacSettings: View {
         .sheet(isPresented: $showingNewAccount) {
             NewAccountSheet(actor: actor)
         }
+    }
+
+    private var generalTab: some View {
+        Form {
+            Section("Appearance") {
+                if let actor {
+                    Toggle("Animate the Kyjue logo", isOn: Binding(
+                        get: { actor.logoAnimationEnabled },
+                        set: { newValue in
+                            actor.logoAnimationEnabled = newValue
+                            try? modelContext.save()
+                        }
+                    ))
+                    Text("The K in the top-left corner flickers like a flame. This setting is saved to your account and applies at every sign-in.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Sign in to change this setting.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 
     private var accountTab: some View {

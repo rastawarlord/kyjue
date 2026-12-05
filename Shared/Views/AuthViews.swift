@@ -87,10 +87,7 @@ struct AuthCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(KyjuePalette.blue.gradient)
-                .frame(width: 52, height: 52)
-                .overlay { Text("K").font(.title.bold()).foregroundStyle(.white) }
+            AppLogo(size: 52)
             Text(title).font(.title2.bold())
             Text(subtitle)
                 .font(.callout)

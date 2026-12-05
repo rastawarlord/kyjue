@@ -29,6 +29,8 @@ final class AppUser {
     var iterations: Int
     var isActive: Bool
     var createdAt: Date
+    /// Per-account preferences. They are stored with the account, so they follow the user across sign-ins and launches.
+    var logoAnimationEnabled: Bool = true
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username
