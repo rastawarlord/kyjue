@@ -103,7 +103,7 @@ struct CreateWorkItemSheet: View {
                 }
 
                 Section("People & Dates") {
-                    TextField(type == .epic || type == .job ? "Owner" : "Assignee", text: $assignee)
+                    AssigneePicker(title: type == .epic || type == .job ? "Owner" : "Assignee", selection: $assignee)
                     Toggle("Due date", isOn: $hasDueDate)
                     if hasDueDate {
                         DatePicker("Due", selection: $dueDate, displayedComponents: .date)

@@ -139,9 +139,12 @@ struct WorkItemDetailView: View {
             }
 
             Section("People") {
-                CommittedTextField(title: "Assignee", value: item.assignee) { value in
-                    WorkItemService.change(item, \.assignee, to: value, field: "Assignee", context: modelContext, describe: { $0.isEmpty ? "Unassigned" : $0 })
-                }
+                AssigneePicker(title: "Assignee", selection: Binding(
+                    get: { item.assignee },
+                    set: { value in
+                        WorkItemService.change(item, \.assignee, to: value, field: "Assignee", context: modelContext, describe: { $0.isEmpty ? "Unassigned" : $0 })
+                    }
+                ))
                 LabeledContent("Reporter", value: item.reporter.isEmpty ? "—" : item.reporter)
                 LabeledContent("Creator", value: item.creator.isEmpty ? "—" : item.creator)
             }
