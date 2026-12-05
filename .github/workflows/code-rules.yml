@@ -1,0 +1,43 @@
+name: Code rules and backup format
+
+# Turns the team's agile practices into checks. See docs/agile-apple-best-practices.md:
+#   rule 40 (no try! in production code), rule 82 (use Logger, not print),
+#   rule 69 (backups are checked before they are relied on), and rule 75 (automate checks).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Forbidden patterns and backup format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: No try! or force casts in app code
+        run: |
+          PATTERN='\btry!|\bas!'
+          if grep -rnE "$PATTERN" Shared Apps/Mac --include='*.swift'; then
+            echo "Found try! or as! in app code. Handle the error instead (rule 40)."
+            exit 1
+          fi
+          echo "No try! or as! found."
+
+      - name: Use Logger, not print
+        run: |
+          if grep -rnE '\bprint\(' Shared Apps/Mac --include='*.swift'; then
+            echo "Found print(). Use Logger instead (rule 82)."
+            exit 1
+          fi
+          echo "No print() calls found."
+
+      - name: Backup format check (sample file only)
+        run: python3 scripts/check_backup.py scripts/fixtures/sample-backup.json

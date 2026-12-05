@@ -32,12 +32,17 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build KyjueMac
+      - name: Build KyjueMac and require zero warnings
         run: |
+          set -o pipefail
           xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build | tee "$RUNNER_TEMP/build.log"
+          # The AppIntents metadata notice comes from the toolchain, not from our code, so it is not counted.
+          COUNT=$(grep 'warning:' "$RUNNER_TEMP/build.log" | grep -v 'appintentsmetadataprocessor' | wc -l | tr -d ' ')
+          echo "Warnings from Kyjue code: $COUNT"
+          test "$COUNT" -eq 0
 
       - name: Run unit tests
         run: |

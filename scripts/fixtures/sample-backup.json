@@ -1,0 +1,50 @@
+{
+  "format": "kyjue-backup",
+  "version": 1,
+  "createdAt": "2026-12-05T08:00:00Z",
+  "projects": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Sample project",
+      "key": "SMP",
+      "category": "Software",
+      "lead": "",
+      "description": "Made-up sample for the CI format check.",
+      "createdAt": "2026-12-01T00:00:00Z",
+      "requiresChangeRequestApproval": false,
+      "sprints": [],
+      "programIncrements": [],
+      "items": [
+        {
+          "id": "00000000-0000-0000-0000-000000000101",
+          "itemKey": "SMP-1",
+          "numericId": 1,
+          "type": "story",
+          "summary": "Sample story",
+          "details": "",
+          "status": "todo",
+          "priority": "medium",
+          "resolution": "none",
+          "labels": [],
+          "assignee": "",
+          "reporter": "sample",
+          "creator": "sample",
+          "createdAt": "2026-12-01T00:00:00Z",
+          "updatedAt": "2026-12-01T00:00:00Z",
+          "typeFields": {"acceptanceCriteria": "Sample criteria"},
+          "comments": [],
+          "activity": []
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "sample-admin",
+      "displayName": "Sample Admin",
+      "role": "administrator",
+      "isActive": true,
+      "createdAt": "2026-12-01T00:00:00Z"
+    }
+  ]
+}
