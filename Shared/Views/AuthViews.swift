@@ -62,7 +62,9 @@ struct LoginView: View {
                 .textContentType(.password)
                 .onSubmit { signIn() }
             Toggle("Remember me", isOn: $rememberMe)
+                #if os(macOS)
                 .toggleStyle(.checkbox)
+                #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Sign In") { signIn() }
                 .buttonStyle(.borderedProminent)

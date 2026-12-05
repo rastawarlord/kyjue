@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build KyjueMac and run unit tests
+    name: Build kyjue-Mac and run unit tests
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -32,10 +32,10 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build KyjueMac and require zero warnings
+      - name: Build kyjue-Mac and require zero warnings
         run: |
           set -o pipefail
-          xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac \
+          xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
             build | tee "$RUNNER_TEMP/build.log"
@@ -46,8 +46,8 @@ jobs:
 
       - name: Run unit tests
         run: |
-          xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac \
+          xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
-            -only-testing:KyjueMacTests \
+            -only-testing:kyjue-MacTests \
             test
