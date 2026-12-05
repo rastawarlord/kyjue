@@ -9,6 +9,8 @@ struct HomeDashboardView: View {
     let project: Project
     /// True when the description editor is open. A blank description stays hidden unless this is on.
     @State private var showDescriptionEditor = false
+    @AppStorage(KyjueSettingsKey.homeActivityTitleSize) private var activitySizeText = "20"
+    @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
 
     private var items: [WorkItem] { project.items }
 
@@ -248,8 +250,8 @@ struct HomeDashboardView: View {
     private var activityCard: some View {
         VStack(spacing: 12) {
             Text("Recent Activity")
-                .font(Appearance.base(.title3).bold())
-                .foregroundStyle(Color.yellow)
+                .font(Appearance.system(size: HomeTitleStyle.size(from: activitySizeText) * 1, weight: .bold))
+                .foregroundStyle(HomeTitleStyle.color(from: activityColorHex))
                 .frame(maxWidth: .infinity, alignment: .center)
             activityTable
         }

@@ -5,8 +5,29 @@ import AppKit
 struct AppearanceSettingsView: View {
     @Bindable private var store = AppearanceStore.shared
 
+    @AppStorage(KyjueSettingsKey.homeActivityTitleSize) private var activitySizeText = "20"
+    @AppStorage(KyjueSettingsKey.homeActivityTitleColor) private var activityColorHex = HomeTitleStyle.defaultColorHex
+
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Recent Activity title size") {
+                    HStack {
+                        Slider(value: activitySize, in: 14...36, step: 1)
+                            .frame(width: 180)
+                        Text("\(Int(HomeTitleStyle.size(from: activitySizeText))) pt")
+                            .monospacedDigit()
+                            .frame(width: 48, alignment: .trailing)
+                    }
+                }
+                ColorPicker("Recent Activity title color", selection: activityColor, supportsOpacity: false)
+                Text("Recent Activity title on Home. Default: 20 pt, yellow.")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Home")
+            }
+
             Section {
                 Toggle("Start in dark mode", isOn: $store.startsInDarkMode)
             } header: {
@@ -140,5 +161,37 @@ extension RGBColor {
     init(nsColor color: Color) {
         let converted = NSColor(color).usingColorSpace(.sRGB) ?? .black
         self.init(red: Double(converted.redComponent), green: Double(converted.greenComponent), blue: Double(converted.blueComponent))
+    }
+}
+
+// MARK: - Home title bindings
+
+extension AppearanceSettingsView {
+    private var activitySize: Binding<Double> {
+        Binding(
+            get: { HomeTitleStyle.size(from: activitySizeText) },
+            set: { activitySizeText = String(Int($0.rounded())) }
+        )
+    }
+
+    private var activityColor: Binding<Color> {
+        Binding(
+            get: { HomeTitleStyle.color(from: activityColorHex) },
+            set: { activityColorHex = RGBColor(nsColor: $0).hexString }
+        )
+    }
+}
+
+/// Home title style: stored as text, read back with a safe default.
+enum HomeTitleStyle {
+    static let defaultSize: Double = 20
+    static let defaultColorHex = "#FFCC00"
+
+    static func size(from text: String) -> Double {
+        min(max(Double(text) ?? defaultSize, 14), 36)
+    }
+
+    static func color(from hex: String) -> Color {
+        RGBColor(hexText: hex)?.color ?? RGBColor(hexText: defaultColorHex)?.color ?? .yellow
     }
 }

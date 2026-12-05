@@ -115,7 +115,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.12 | Project title is an editable field for every signed-in user | WIP | B | Built in build 024. Not yet checked on screen. |
 | 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | NEEDS YOU | | Confirm you want me to set the stored name to "Kyjue" as well. |
 | 3.14 | Description is an editable field for every signed-in user | WIP | B | Built in build 024. Not yet checked on screen. |
-| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | WIP | B | Built in build 024. Design choice: you may prefer a different way to add a description. Please confirm. |
+| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | WIP | B | Built in build 024. You approved the pencil design. Still needs an on-screen check. |
 | 3.16 | Card "Total items" renamed "Total Tickets" | WIP | B | Built in build 024. |
 | 3.17 | Card "Open" renamed "Open Tickets" | WIP | B | Built in build 024. |
 | 3.18 | Card "Done this week" renamed "Completed Tickets" | WIP | B | Built in build 024. |
@@ -123,9 +123,12 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.20 | "Due in the Next 14 Days" card removed | WIP | B | Built in build 024. |
 | 3.21 | Recent Activity card moved to the spot the due card held | WIP | B | Built in build 024. |
 | 3.22 | Epic Progress card spans the full width of the screen | WIP | B | Built in build 024. |
-| 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | WIP | B | Built in build 024. Yellow on the light background may be hard to read. Please check on screen. |
+| 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | WIP | B | Built in build 025. Yellow kept as you asked. Check the size on screen. |
+| 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | WIP | B | Built in build 025. Saved with the app settings and included in backups. |
+| 3.27 | Recent Activity title colour is editable in Settings → Appearance (colour picker, default yellow) | WIP | B | Built in build 025. |
+| 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | | Ask before extending. |
 | 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | WIP | B | Built in build 024. Check the column widths on screen. |
-| 3.25 | "Due soon" tile still shows beside the other tiles | NEEDS YOU | | You did not mention it. I kept it. Keep, rename, or remove? |
+| 3.25 | "Due soon" tile kept | PASS | F | You confirmed keeping it. |
 
 ---
 
@@ -253,5 +256,3 @@ These are the items marked NEEDS YOU above, in one place.
 10. The testing reference doc: commit it to git or keep it local only (0.9).
 11. Coverage: exclude preview-only sample data from the 80% count? With it: 78.6%. Without it: about 83%.
 12. Home: is "Kyjue" the stored project name too, or only the title text?
-13. Home: is the pencil button the right way to add a description?
-14. Home: keep the "Due soon" tile?
