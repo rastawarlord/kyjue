@@ -46,6 +46,9 @@ struct FirstRunView: View {
 /// Username and password (or agent token) sign-in.
 struct LoginView: View {
     @Environment(\.modelContext) private var modelContext
+    /// The username is remembered on this Mac only. The password is never stored.
+    @AppStorage(KyjueSettingsKey.rememberMe) private var rememberMe = true
+    @AppStorage(KyjueSettingsKey.lastUsername) private var lastUsername = ""
     @State private var username = ""
     @State private var secret = ""
     @State private var message: String?
@@ -58,6 +61,9 @@ struct LoginView: View {
             SecureField("Password or access token", text: $secret)
                 .textContentType(.password)
                 .onSubmit { signIn() }
+            Toggle("Remember me", isOn: $rememberMe)
+                .toggleStyle(.checkbox)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button("Sign In") { signIn() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
@@ -65,11 +71,17 @@ struct LoginView: View {
                 .disabled(username.trimmed.isEmpty || secret.isEmpty)
             if let message { Text(message).font(.caption).foregroundStyle(.red) }
         }
+        .onAppear {
+            // Prefill the last successful username when Remember me was on.
+            if rememberMe, username.isEmpty { username = lastUsername }
+        }
     }
 
     private func signIn() {
         do {
             let user = try AuthService.signIn(username: username, secret: secret, context: modelContext)
+            // Only a successful sign-in updates the remembered name.
+            lastUsername = rememberMe ? user.username : ""
             AuthSession.shared.begin(user)
             secret = ""
             message = nil

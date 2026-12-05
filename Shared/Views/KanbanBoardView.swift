@@ -141,7 +141,6 @@ struct KanbanBoardView: View {
                 columnWidth = BoardLayout.columnWidth(available: width, columnCount: columns.count)
             })
         }
-        .navigationTitle(boardTitle)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Work Item", systemImage: "plus") { showingCreate = true }

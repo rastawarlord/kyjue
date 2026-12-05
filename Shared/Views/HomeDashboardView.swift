@@ -79,7 +79,6 @@ struct HomeDashboardView: View {
             .padding(24)
         }
         .background(Color.appGroupedBackground)
-        .navigationTitle("Home")
     }
 
     // MARK: - Header and stats

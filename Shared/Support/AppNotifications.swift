@@ -8,6 +8,8 @@ extension Notification.Name {
     /// Object: the project's UUID.
     static let kyjueSelectProject = Notification.Name("kyjue.selectProject")
     static let kyjueSignOut = Notification.Name("kyjue.signOut")
+    /// Opens the project dropdown (Project > Find Project…).
+    static let kyjueShowProjectPicker = Notification.Name("kyjue.showProjectPicker")
     /// Object: an `ItemCommand`.
     static let kyjueItemCommand = Notification.Name("kyjue.itemCommand")
 }
@@ -15,6 +17,8 @@ extension Notification.Name {
 /// UserDefaults keys for view settings that the View menu also changes.
 enum KyjueSettingsKey {
     static let timelineScale = "kyjue.timelineScale"
+    static let rememberMe = "kyjue.rememberMe"
+    static let lastUsername = "kyjue.lastUsername"
     static let swimlaneGrouping = "kyjue.swimlaneGrouping"
 }
 

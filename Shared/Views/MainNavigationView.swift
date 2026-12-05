@@ -48,6 +48,7 @@ struct MainNavigationView: View {
     @State private var showingNewProject = false
     @State private var showingNewWorkItem = false
     @State private var dependencyRequest: DependencyRequest?
+    @State private var projectPickerOpen = false
 
     /// Mac and iPad always use the sidebar layout; iPhone uses tabs in compact width.
     private var usesSplitLayout: Bool {
@@ -91,7 +92,7 @@ struct MainNavigationView: View {
         }
         .sheet(isPresented: $showingNewProject) {
             CreateProjectSheet { project in
-                selectedProjectID = project.id.uuidString
+                select(project)
             }
         }
         .sheet(isPresented: $showingNewWorkItem) {
@@ -100,7 +101,8 @@ struct MainNavigationView: View {
             }
         }
         .focusedSceneValue(\.projectMenu, ProjectMenuState(
-            projects: projects.map { ProjectRef(id: $0.id, name: $0.name, key: $0.key) },
+            projects: ProjectRecents.projects(for: AuthSession.shared.current, among: projects)
+                .map { ProjectRef(id: $0.id, name: $0.name, key: $0.key) },
             selectedID: selectedProject?.id
         ))
         .sheet(item: $dependencyRequest) { request in
@@ -112,7 +114,12 @@ struct MainNavigationView: View {
             if let command = note.object as? ItemCommand { handleItemCommand(command) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .kyjueSelectProject)) { note in
-            if let id = note.object as? UUID { selectedProjectID = id.uuidString }
+            if let id = note.object as? UUID, let project = projects.first(where: { $0.id == id }) {
+                select(project)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueShowProjectPicker)) { _ in
+            projectPickerOpen = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .kyjueShowSection)) { note in
             if let target = note.object as? AppSection { section = target }
@@ -253,23 +260,29 @@ struct MainNavigationView: View {
     @ToolbarContentBuilder
     private var projectSwitcher: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Menu {
-                ForEach(projects) { project in
-                    Button {
-                        selectedProjectID = project.id.uuidString
-                    } label: {
-                        Label(project.name, systemImage: project.id == selectedProject?.id ? "checkmark" : "square.stack")
-                    }
-                }
-                Divider()
-                Button("New Project", systemImage: "plus") {
-                    showingNewProject = true
-                }
+            Button {
+                projectPickerOpen = true
             } label: {
                 Label(selectedProject?.name ?? "Projects", systemImage: "square.stack.3d.up")
             }
+            .help("Switch project (⌘K)")
+            .popover(isPresented: $projectPickerOpen, arrowEdge: .bottom) {
+                ProjectPicker(
+                    isPresented: $projectPickerOpen,
+                    selectedID: selectedProject?.id,
+                    onSelect: { select($0) },
+                    onNew: { showingNewProject = true }
+                )
+            }
         }
     }
+
+    /// Makes a project current and records it in the signed-in account's recent list.
+    private func select(_ project: Project) {
+        selectedProjectID = project.id.uuidString
+        ProjectRecents.record(project, for: AuthSession.shared.current, context: modelContext)
+    }
+
 }
 
 /// Asks the main view to show the "add dependency" sheet for one item.

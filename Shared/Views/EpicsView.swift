@@ -38,7 +38,6 @@ struct EpicsView: View {
             }
         }
         .groupedListStyle()
-        .navigationTitle("Epics")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Epic", systemImage: "plus") { showingCreate = true }

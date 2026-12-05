@@ -59,7 +59,6 @@ struct WorkItemListView: View {
         }
         .groupedListStyle()
         .searchable(text: $searchText, prompt: "Search key, summary, or labels")
-        .navigationTitle("Work Items")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Work Item", systemImage: "plus") { showingCreate = true }

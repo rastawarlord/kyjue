@@ -15,7 +15,10 @@ xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac -destination 'generic/platf
 APP_DIR=$(xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac -destination 'generic/platform=macOS' -showBuildSettings 2>/dev/null | awk -F' = ' '/ TARGET_BUILD_DIR /{d=$2} /FULL_PRODUCT_NAME /{n=$2} END{print d"/"n}')
 
 mkdir -p "$OUT"
-N=$(( $(find "$OUT" -maxdepth 1 -name "build-*" 2>/dev/null | wc -l) + 1 ))
+ARCHIVE="$HOME/Documents/kyjue-builds-archive"
+# Number new builds after the highest number used in either the builds or the archive folder.
+LAST=$(find "$OUT" "$ARCHIVE" -maxdepth 1 -name "build-*" 2>/dev/null | sed -E 's#.*/build-([0-9]+)-.*#\1#' | sort -n | tail -1)
+N=$(( 10#${LAST:-0} + 1 ))
 DEST="$OUT/build-$(printf %03d "$N")-$(date +%Y%m%d-%H%M)"
 mkdir -p "$DEST"
 ditto "$APP_DIR" "$DEST/Kyjue.app"

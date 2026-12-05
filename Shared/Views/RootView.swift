@@ -22,6 +22,8 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .kyjueSignOut)) { _ in
             session.signOut()
         }
+        // The app name is already in the menu bar; keep the title bar free of it.
+        .navigationTitle("")
     }
 
     @ToolbarContentBuilder

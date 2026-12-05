@@ -64,16 +64,25 @@ struct KyjueMacCommands: Commands {
         }
 
         CommandMenu("Project") {
+            Button("Find Project…") {
+                NotificationCenter.default.post(name: .kyjueShowProjectPicker, object: nil)
+            }
+            .keyboardShortcut("k", modifiers: .command)
+
+            Divider()
+
             if let projectMenu, !projectMenu.projects.isEmpty {
-                ForEach(projectMenu.projects, id: \.id) { ref in
-                    Button {
-                        NotificationCenter.default.post(name: .kyjueSelectProject, object: ref.id)
-                    } label: {
-                        Label("\(ref.name)  (\(ref.key))", systemImage: projectMenu.selectedID == ref.id ? "checkmark" : "square.stack")
+                Section("Recent") {
+                    ForEach(projectMenu.projects, id: \.id) { ref in
+                        Button {
+                            NotificationCenter.default.post(name: .kyjueSelectProject, object: ref.id)
+                        } label: {
+                            Label("\(ref.name)  (\(ref.key))", systemImage: projectMenu.selectedID == ref.id ? "checkmark" : "square.stack")
+                        }
                     }
                 }
             } else {
-                Text("No projects")
+                Text("No recent projects")
             }
         }
 

@@ -31,6 +31,8 @@ final class AppUser {
     var createdAt: Date
     /// Per-account preferences. They are stored with the account, so they follow the user across sign-ins and launches.
     var logoAnimationEnabled: Bool = true
+    /// Project IDs this account opened most recently, newest first (see ProjectRecents).
+    var recentProjectIDs: [String] = []
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username
