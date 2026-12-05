@@ -1,0 +1,278 @@
+import SwiftUI
+import OSLog
+
+enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case light, dark, highContrast
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .light: "Light"
+        case .dark: "Dark"
+        case .highContrast: "High Contrast"
+        }
+    }
+}
+
+enum FontFamily: String, Codable, CaseIterable, Identifiable, Sendable {
+    case system, rounded, serif, monospaced
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .rounded: "Rounded"
+        case .serif: "Serif"
+        case .monospaced: "Monospaced"
+        }
+    }
+
+    var design: Font.Design {
+        switch self {
+        case .system: .default
+        case .rounded: .rounded
+        case .serif: .serif
+        case .monospaced: .monospaced
+        }
+    }
+}
+
+/// One color as sRGB components from 0 to 1.
+struct RGBColor: Codable, Equatable, Sendable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    init(hex: UInt32) {
+        red = Double((hex >> 16) & 0xFF) / 255
+        green = Double((hex >> 8) & 0xFF) / 255
+        blue = Double(hex & 0xFF) / 255
+    }
+
+    var color: Color { Color(red: red, green: green, blue: blue) }
+
+    /// Channel 0 is red, 1 is green, 2 is blue. Values are 0 to 1.
+    func component(_ index: Int) -> Double {
+        [red, green, blue][index]
+    }
+
+    mutating func setComponent(_ index: Int, to value: Double) {
+        let clamped = min(max(value, 0), 1)
+        switch index {
+        case 0: red = clamped
+        case 1: green = clamped
+        default: blue = clamped
+        }
+    }
+
+    var hexString: String {
+        String(format: "#%02X%02X%02X", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+    }
+
+    /// Parses "#RRGGBB" or "RRGGBB". Returns nil for anything else.
+    init?(hexText: String) {
+        var text = hexText.trimmingCharacters(in: .whitespaces)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(hex: value)
+    }
+}
+
+/// The five colors that make up one mode.
+struct ThemePalette: Codable, Equatable, Sendable {
+    var background: RGBColor
+    var surface: RGBColor
+    var fill: RGBColor
+    var text: RGBColor
+    var accent: RGBColor
+
+    func color(for role: ColorRole) -> RGBColor {
+        switch role {
+        case .background: background
+        case .surface: surface
+        case .fill: fill
+        case .text: text
+        case .accent: accent
+        }
+    }
+
+    mutating func set(_ role: ColorRole, to color: RGBColor) {
+        switch role {
+        case .background: background = color
+        case .surface: surface = color
+        case .fill: fill = color
+        case .text: text = color
+        case .accent: accent = color
+        }
+    }
+}
+
+enum ColorRole: String, CaseIterable, Identifiable, Sendable {
+    case background, surface, fill, text, accent
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .background: "Background"
+        case .surface: "Cards and panels"
+        case .fill: "Pills and fills"
+        case .text: "Text"
+        case .accent: "Accent"
+        }
+    }
+}
+
+/// Holds the appearance choices. Saved to UserDefaults as one JSON value.
+@MainActor
+@Observable
+final class AppearanceStore {
+    static let shared = AppearanceStore()
+    private static let defaultsKey = "kyjue.appearance"
+    private static let log = Logger(subsystem: "org.kyjue", category: "appearance")
+
+    /// Starting colors. Light is a very soft orange; Dark is blue; High Contrast is black and white with a yellow accent.
+    static let defaultPalettes: [AppearanceMode: ThemePalette] = [
+        .light: ThemePalette(
+            background: RGBColor(hex: 0xFFF7EE),
+            surface: RGBColor(hex: 0xFFEBD8),
+            fill: RGBColor(hex: 0xF8D5AE),
+            text: RGBColor(hex: 0x3A220F),
+            accent: RGBColor(hex: 0xD9702A)
+        ),
+        .dark: ThemePalette(
+            background: RGBColor(hex: 0x0B1B33),
+            surface: RGBColor(hex: 0x132B4D),
+            fill: RGBColor(hex: 0x1E3D6B),
+            text: RGBColor(hex: 0xE8F0FF),
+            accent: RGBColor(hex: 0x4C8DFF)
+        ),
+        .highContrast: ThemePalette(
+            background: RGBColor(hex: 0x000000),
+            surface: RGBColor(hex: 0x111111),
+            fill: RGBColor(hex: 0x262626),
+            text: RGBColor(hex: 0xFFFFFF),
+            accent: RGBColor(hex: 0xFFD60A)
+        )
+    ]
+
+    var mode: AppearanceMode { didSet { save() } }
+    var fontFamily: FontFamily { didSet { save() } }
+    /// Multiplier on every text size. 1.0 is the standard size.
+    var sizeScale: Double { didSet { save() } }
+    private var palettes: [AppearanceMode: ThemePalette] { didSet { save() } }
+
+    private struct Saved: Codable {
+        var mode: AppearanceMode
+        var fontFamily: FontFamily
+        var sizeScale: Double
+        var palettes: [String: ThemePalette]
+    }
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
+           let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+            mode = saved.mode
+            fontFamily = saved.fontFamily
+            sizeScale = min(max(saved.sizeScale, 0.8), 1.4)
+            var loaded = Self.defaultPalettes
+            for (key, palette) in saved.palettes {
+                if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
+            }
+            palettes = loaded
+        } else {
+            mode = .light
+            fontFamily = .system
+            sizeScale = 1.0
+            palettes = Self.defaultPalettes
+        }
+    }
+
+    func palette(for mode: AppearanceMode) -> ThemePalette {
+        palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.defaultPalettes[.light]!
+    }
+
+    func update(_ role: ColorRole, to color: RGBColor, in mode: AppearanceMode) {
+        var palette = palette(for: mode)
+        palette.set(role, to: color)
+        palettes[mode] = palette
+    }
+
+    func resetColors(for mode: AppearanceMode) {
+        palettes[mode] = Self.defaultPalettes[mode]
+    }
+
+    func resetAll() {
+        mode = .light
+        fontFamily = .system
+        sizeScale = 1.0
+        palettes = Self.defaultPalettes
+    }
+
+    private func save() {
+        let saved = Saved(
+            mode: mode,
+            fontFamily: fontFamily,
+            sizeScale: sizeScale,
+            palettes: Dictionary(uniqueKeysWithValues: palettes.map { ($0.key.rawValue, $0.value) })
+        )
+        do {
+            UserDefaults.standard.set(try JSONEncoder().encode(saved), forKey: Self.defaultsKey)
+        } catch {
+            Self.log.error("Could not save appearance: \(error.localizedDescription)")
+        }
+    }
+}
+
+extension View {
+    /// Applies the chosen mode to a window: its color scheme, accent, text color, and page background.
+    @MainActor func themed() -> some View {
+        self
+            .preferredColorScheme(Appearance.colorScheme)
+            .tint(Appearance.accent)
+            .foregroundStyle(Appearance.text)
+            .background(Appearance.background.ignoresSafeArea())
+    }
+}
+
+/// Read-only access used by every view: colors and fonts for the current mode and settings.
+@MainActor
+enum Appearance {
+    static var store: AppearanceStore { .shared }
+
+    static var palette: ThemePalette { store.palette(for: store.mode) }
+
+    static var background: Color { palette.background.color }
+    static var surface: Color { palette.surface.color }
+    static var fill: Color { palette.fill.color }
+    static var text: Color { palette.text.color }
+    static var accent: Color { palette.accent.color }
+
+    /// Light mode asks for the light system appearance; the other two use dark controls.
+    static var colorScheme: ColorScheme { store.mode == .light ? .light : .dark }
+
+    /// Standard point size for each text style, before the size factor.
+    private static let basePointSizes: [Font.TextStyle: CGFloat] = [
+        .largeTitle: 26, .title: 22, .title2: 17, .title3: 15, .headline: 13, .body: 13,
+        .callout: 12, .subheadline: 11, .footnote: 10, .caption: 10, .caption2: 10
+    ]
+
+    /// A text style at the chosen size, shape, and weight.
+    static func base(_ style: Font.TextStyle) -> Font {
+        let size = (basePointSizes[style] ?? 13) * CGFloat(store.sizeScale)
+        return .system(size: size, design: store.fontFamily.design)
+    }
+
+    /// A fixed point size, scaled by the size factor.
+    static func system(size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil) -> Font {
+        .system(size: size * CGFloat(store.sizeScale), weight: weight, design: design ?? store.fontFamily.design)
+    }
+}

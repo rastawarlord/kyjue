@@ -80,7 +80,7 @@ struct ProjectPicker: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title.uppercased())
-            .font(.caption.bold())
+            .font(Appearance.base(.caption).bold())
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.top, 8)
@@ -93,7 +93,7 @@ struct ProjectPicker: View {
         return Button { select(project) } label: {
             HStack(spacing: 10) {
                 Text(project.key)
-                    .font(.caption.bold().monospaced())
+                    .font(Appearance.base(.caption).bold().monospaced())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.secondary.opacity(0.15)))
@@ -122,7 +122,7 @@ struct ProjectPicker: View {
     private var emptyResults: some View {
         VStack(spacing: 6) {
             Text("No projects match “\(trimmedQuery)”")
-                .font(.callout)
+                .font(Appearance.base(.callout))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

@@ -60,7 +60,7 @@ struct WorkItemDetailView: View {
             Section("Work Item") {
                 HStack {
                     Label(item.itemKey, systemImage: item.type.symbolName)
-                        .font(.subheadline.monospaced())
+                        .font(Appearance.base(.subheadline).monospaced())
                         .foregroundStyle(.secondary)
                     Spacer()
                     StatusBadge(status: item.status)
@@ -82,7 +82,7 @@ struct WorkItemDetailView: View {
                 }
                 if !WorkItemRules.missingForDone(item).isEmpty {
                     Label("Required before Done: \(WorkItemRules.missingForDone(item).joined(separator: ", "))", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
+                        .font(Appearance.base(.caption))
                         .foregroundStyle(.orange)
                 }
                 if item.type == .subtask || WorkItemRules.epicChildTypes.contains(item.type) {
@@ -186,10 +186,10 @@ struct WorkItemDetailView: View {
                                 .buttonStyle(.plain)
                                 .foregroundStyle(.secondary)
                             }
-                            .font(.caption)
+                            .font(Appearance.base(.caption))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                            .background(Capsule().fill(Appearance.accent.opacity(0.15)))
                         }
                     }
                 }
@@ -222,8 +222,8 @@ struct WorkItemDetailView: View {
             if isEditingDescription {
                 TextEditor(text: $descriptionDraft)
                     .frame(minHeight: 140)
-                    .font(.body.monospaced())
-                Text("Preview").font(.caption).foregroundStyle(.secondary)
+                    .font(Appearance.base(.body).monospaced())
+                Text("Preview").font(Appearance.base(.caption)).foregroundStyle(.secondary)
                 MarkdownText(source: descriptionDraft)
                 HStack {
                     Button("Cancel", role: .cancel) {
@@ -318,7 +318,7 @@ struct WorkItemDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(comment.body)
                         Text("\(comment.author) · \(comment.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption)
+                            .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -329,12 +329,12 @@ struct WorkItemDetailView: View {
                 ForEach(sortedActivity) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.sentence)
-                            .font(.subheadline)
+                            .font(Appearance.base(.subheadline))
                         Text("\(entry.oldValue.isEmpty ? "—" : entry.oldValue) → \(entry.newValue)")
-                            .font(.caption)
+                            .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
                         Text(entry.timestamp.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption2)
+                            .font(Appearance.base(.caption2))
                             .foregroundStyle(.tertiary)
                     }
                 }

@@ -19,6 +19,8 @@ struct KyjueMacSettings: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             workflowTab
                 .tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
+            AppearanceSettingsView()
+                .tabItem { Label("Appearance", systemImage: "paintpalette") }
             accountTab
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
             if actor?.role.canManageAccounts == true {
@@ -26,7 +28,7 @@ struct KyjueMacSettings: View {
                     .tabItem { Label("Users", systemImage: "person.2") }
             }
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 600, height: 560)
         .sheet(isPresented: $showingNewAccount) {
             NewAccountSheet(actor: actor)
         }
@@ -44,7 +46,7 @@ struct KyjueMacSettings: View {
                         }
                     ))
                     Text("The K in the top-left corner flickers like a flame. This setting is saved to your account and applies at every sign-in.")
-                        .font(.caption)
+                        .font(Appearance.base(.caption))
                         .foregroundStyle(.secondary)
                 } else {
                     Text("Sign in to change this setting.")
@@ -68,7 +70,7 @@ struct KyjueMacSettings: View {
                         }
                     ))
                     Text("Project: \(project.name). When on, a Change Request needs an approver, and that person must record approval before it can move to Done.")
-                        .font(.caption)
+                        .font(Appearance.base(.caption))
                         .foregroundStyle(.secondary)
                 } else {
                     Text("Create a project first.")
@@ -114,7 +116,7 @@ struct KyjueMacSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Accounts")
-                    .font(.headline)
+                    .font(Appearance.base(.headline))
                 Spacer()
                 Button("Add Account…", systemImage: "person.badge.plus") { showingNewAccount = true }
             }
@@ -122,7 +124,7 @@ struct KyjueMacSettings: View {
                 UserRow(user: user, actor: actor)
             }
             Text("Administrators manage accounts. Users work on items. AI agents sign in with an access token.")
-                .font(.caption)
+                .font(Appearance.base(.caption))
                 .foregroundStyle(.secondary)
         }
         .padding(16)
@@ -139,14 +141,14 @@ private struct UserRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .foregroundStyle(user.isActive ? Color.accentColor : .secondary)
+                .foregroundStyle(user.isActive ? Appearance.accent : .secondary)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.displayName).font(.body)
+                Text(user.displayName).font(Appearance.base(.body))
                 Text("\(user.username) · \(user.role.description)")
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
-                if let message { Text(message).font(.caption).foregroundStyle(.red) }
+                if let message { Text(message).font(Appearance.base(.caption)).foregroundStyle(.red) }
             }
             Spacer()
             Toggle("Active", isOn: Binding(
@@ -199,7 +201,7 @@ private struct NewAccountSheet: View {
             SecureField(role == .agent ? "Access token (16+ characters)" : "Password (8+ characters)", text: $secret)
             SecureField("Confirm", text: $confirmation)
             if let message {
-                Text(message).font(.caption).foregroundStyle(.red)
+                Text(message).font(Appearance.base(.caption)).foregroundStyle(.red)
             }
         }
         .formStyle(.grouped)

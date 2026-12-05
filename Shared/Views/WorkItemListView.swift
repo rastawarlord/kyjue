@@ -121,7 +121,7 @@ struct WorkItemListView: View {
                         priorityFilter = nil
                         statusFilter = nil
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(Appearance.base(.subheadline).weight(.semibold))
                     .buttonStyle(.bordered)
                 }
             }
@@ -131,13 +131,13 @@ struct WorkItemListView: View {
     private func pill(_ title: String, value: String?, active: Bool) -> some View {
         HStack(spacing: 4) {
             Text(value ?? title)
-            Image(systemName: "chevron.down").font(.caption2)
+            Image(systemName: "chevron.down").font(Appearance.base(.caption2))
         }
-        .font(.subheadline)
+        .font(Appearance.base(.subheadline))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Capsule().fill(active ? Color.accentColor.opacity(0.2) : Color.appFill))
-        .foregroundStyle(active ? Color.accentColor : Color.primary)
+        .background(Capsule().fill(active ? Appearance.accent.opacity(0.2) : Color.appFill))
+        .foregroundStyle(active ? Appearance.accent : Color.primary)
     }
 
     private func delete(at offsets: IndexSet) {

@@ -43,36 +43,12 @@ extension View {
 }
 
 extension Color {
-    /// Page background (iOS: systemGroupedBackground, macOS: windowBackgroundColor).
-    static var appGroupedBackground: Color {
-        #if os(iOS)
-        Color(.systemGroupedBackground)
-        #elseif os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color.black
-        #endif
-    }
+    /// Page background, from the current appearance.
+    @MainActor static var appGroupedBackground: Color { Appearance.background }
 
-    /// Card / cell background.
-    static var appCardBackground: Color {
-        #if os(iOS)
-        Color(.secondarySystemGroupedBackground)
-        #elseif os(macOS)
-        Color(nsColor: .controlBackgroundColor)
-        #else
-        Color(white: 0.15)
-        #endif
-    }
+    /// Card and panel background, from the current appearance.
+    @MainActor static var appCardBackground: Color { Appearance.surface }
 
-    /// Subtle fill for pills and counters.
-    static var appFill: Color {
-        #if os(iOS)
-        Color(.systemGray5)
-        #elseif os(macOS)
-        Color(nsColor: .quaternaryLabelColor)
-        #else
-        Color.gray.opacity(0.25)
-        #endif
-    }
+    /// Subtle fill for pills and counters, from the current appearance.
+    @MainActor static var appFill: Color { Appearance.fill }
 }

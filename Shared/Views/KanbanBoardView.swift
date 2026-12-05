@@ -190,7 +190,7 @@ struct KanbanBoardView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(project.name) · \(project.items.count) work items · \(openCount) open")
-                    .font(.callout)
+                    .font(Appearance.base(.callout))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -216,18 +216,18 @@ struct KanbanBoardView: View {
             let progress = SprintService.progress(of: sprint)
             HStack(spacing: 16) {
                 Label(sprint.name, systemImage: "flag.fill")
-                    .font(.callout.weight(.semibold))
+                    .font(Appearance.base(.callout).weight(.semibold))
                     .foregroundStyle(KyjuePalette.violet)
                 Text("\(sprint.startDate.formatted(date: .abbreviated, time: .omitted)) – \(sprint.endDate.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
                 Text("\(sprint.daysRemaining) days left")
-                    .font(.caption.bold())
+                    .font(Appearance.base(.caption).bold())
                     .foregroundStyle(sprint.daysRemaining <= 2 ? KyjuePalette.red : .secondary)
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                     .frame(maxWidth: 220)
                 Text("\(progress.done) of \(progress.total) done")
-                    .font(.caption.monospacedDigit())
+                    .font(Appearance.base(.caption).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Complete Sprint") {
@@ -240,7 +240,7 @@ struct KanbanBoardView: View {
         } else {
             HStack {
                 Text("No active sprint")
-                    .font(.callout)
+                    .font(Appearance.base(.callout))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Start 2-Week Sprint") {
@@ -256,7 +256,7 @@ struct KanbanBoardView: View {
     private var quickFilters: some View {
         HStack(spacing: 10) {
             Text("QUICK FILTERS")
-                .font(.caption.bold())
+                .font(Appearance.base(.caption).bold())
                 .foregroundStyle(.secondary)
             filterChip("Only my items", isOn: $onlyMine)
             filterChip("Recently updated", isOn: $recentOnly)
@@ -272,7 +272,7 @@ struct KanbanBoardView: View {
             isOn.wrappedValue.toggle()
         } label: {
             Text(title)
-                .font(.callout)
+                .font(Appearance.base(.callout))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
                 .background(Capsule().fill(isOn.wrappedValue ? KyjuePalette.blue.opacity(0.18) : Color.appFill))
@@ -286,7 +286,7 @@ struct KanbanBoardView: View {
     private var columnHeaderRow: some View {
         HStack(spacing: 0) {
             Text("Swimlane")
-                .font(.caption.bold())
+                .font(Appearance.base(.caption).bold())
                 .foregroundStyle(.secondary)
                 .frame(width: laneTitleWidth, alignment: .leading)
                 .padding(.horizontal, 12)
@@ -309,13 +309,13 @@ struct KanbanBoardView: View {
                     .fill(statusTint(status))
                     .frame(width: 8, height: 8)
                 Text(status.description.uppercased())
-                    .font(.caption.bold())
+                    .font(Appearance.base(.caption).bold())
                 Text("\(count)")
-                    .font(.caption.monospacedDigit())
+                    .font(Appearance.base(.caption).monospacedDigit())
                     .foregroundStyle(.secondary)
                 if let limit {
                     Text("Max \(limit)")
-                        .font(.caption2.bold())
+                        .font(Appearance.base(.caption2).bold())
                         .foregroundStyle(overLimit ? KyjuePalette.red : .secondary)
                 }
                 Spacer()
@@ -352,16 +352,16 @@ struct KanbanBoardView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: collapsed ? "chevron.right" : "chevron.down")
-                    .font(.caption.bold())
+                    .font(Appearance.base(.caption).bold())
                     .foregroundStyle(.secondary)
                     .frame(width: 12)
                 Image(systemName: lane.symbol)
                     .foregroundStyle(lane.tint)
                 Text(lane.title)
-                    .font(.callout.weight(.semibold))
+                    .font(Appearance.base(.callout).weight(.semibold))
                     .lineLimit(1)
                 Text("\(lane.items.count) \(lane.items.count == 1 ? "item" : "items")")
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
                 Spacer()
             }

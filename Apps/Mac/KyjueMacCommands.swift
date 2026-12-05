@@ -89,7 +89,7 @@ struct KyjueMacCommands: Commands {
         }
 
         CommandMenu("Go") {
-            ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { index, section in
+            ForEach(Array(AppSection.allCases.filter { $0 != .admin }.enumerated()), id: \.element) { index, section in
                 Button(section.title) {
                     NotificationCenter.default.post(name: .kyjueShowSection, object: section)
                 }

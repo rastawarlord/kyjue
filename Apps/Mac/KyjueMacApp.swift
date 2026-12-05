@@ -18,6 +18,7 @@ struct KyjueMacApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .themed()
                 .onAppear { UITestHooks.applyWindowSize() }
         }
         .defaultSize(width: 1280, height: 860)
@@ -26,6 +27,7 @@ struct KyjueMacApp: App {
 
         Settings {
             KyjueMacSettings()
+                .themed()
         }
         .modelContainer(container)
     }

@@ -86,7 +86,7 @@ struct HomeDashboardView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(project.name)
-                .font(.largeTitle.bold())
+                .font(Appearance.base(.largeTitle).bold())
             Text(project.projectDescription.isEmpty ? "Project \(project.key)" : project.projectDescription)
                 .foregroundStyle(.secondary)
         }
@@ -106,7 +106,7 @@ struct HomeDashboardView: View {
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.headline)
+                .font(Appearance.base(.headline))
             content()
         }
         .padding(16)
@@ -169,7 +169,7 @@ struct HomeDashboardView: View {
             )
             .foregroundStyle(KyjuePalette.violet.gradient)
             .annotation(position: .trailing) {
-                Text("\(slice.count)").font(.caption).foregroundStyle(.secondary)
+                Text("\(slice.count)").font(Appearance.base(.caption)).foregroundStyle(.secondary)
             }
         }
         .frame(height: max(120, CGFloat(typeCounts.count) * 32))
@@ -184,12 +184,12 @@ struct HomeDashboardView: View {
                 ForEach(dueSoon.prefix(6)) { item in
                     HStack {
                         Text(item.itemKey)
-                            .font(.caption.monospaced())
+                            .font(Appearance.base(.caption).monospaced())
                             .foregroundStyle(.secondary)
                         Text(item.summary).lineLimit(1)
                         Spacer()
                         Text((item.dueDate ?? .now).formatted(date: .abbreviated, time: .omitted))
-                            .font(.caption)
+                            .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -205,7 +205,7 @@ struct HomeDashboardView: View {
                 ForEach(epics) { epic in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(epic.itemKey).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(epic.itemKey).font(Appearance.base(.caption).monospaced()).foregroundStyle(.secondary)
                             Text(epic.summary).lineLimit(1)
                         }
                         ChildProgressBar(done: epic.childProgress.done, total: epic.childProgress.total)
@@ -223,9 +223,9 @@ struct HomeDashboardView: View {
                 ForEach(recentActivity) { entry in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.sentence)
-                            .font(.subheadline)
+                            .font(Appearance.base(.subheadline))
                         Text(entry.timestamp.formatted(.relative(presentation: .named)))
-                            .font(.caption)
+                            .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -262,13 +262,13 @@ private struct StatTile: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.title2)
+                .font(Appearance.base(.title2))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(value).font(.title.bold().monospacedDigit())
-                Text(title).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(Appearance.base(.title).bold().monospacedDigit())
+                Text(title).font(Appearance.base(.caption)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }

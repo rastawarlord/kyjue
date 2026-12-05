@@ -25,12 +25,12 @@ struct EpicsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(epic.itemKey)
-                                .font(.caption.monospaced())
+                                .font(Appearance.base(.caption).monospaced())
                                 .foregroundStyle(.secondary)
                             StatusBadge(status: epic.status)
                         }
                         Text(epic.summary)
-                            .font(.headline)
+                            .font(Appearance.base(.headline))
                         ChildProgressBar(done: epic.childProgress.done, total: epic.childProgress.total)
                     }
                     .padding(.vertical, 4)

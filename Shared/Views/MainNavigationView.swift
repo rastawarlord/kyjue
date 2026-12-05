@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case home, board, workItems, epics, timeline
+    case home, board, workItems, epics, timeline, admin
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: "Backlog"
         case .epics: "Epics"
         case .timeline: "Timeline"
+        case .admin: "Admin"
         }
     }
 
@@ -23,6 +24,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: "list.bullet.rectangle.fill"
         case .epics: "bolt.fill"
         case .timeline: "calendar.day.timeline.left"
+        case .admin: "wrench.and.screwdriver.fill"
         }
     }
 
@@ -34,6 +36,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .workItems: KyjuePalette.cyan
         case .epics: KyjuePalette.violet
         case .timeline: KyjuePalette.orange
+        case .admin: KyjuePalette.slate
         }
     }
 }
@@ -191,7 +194,7 @@ struct MainNavigationView: View {
         HStack(spacing: 12) {
             AppLogo(size: 44, animated: AuthSession.shared.current?.logoAnimationEnabled ?? true)
             Text("Kyjue")
-                .font(.title3.bold())
+                .font(Appearance.base(.title3).bold())
             Spacer(minLength: 0)
         }
         .padding(12)
@@ -212,6 +215,9 @@ struct MainNavigationView: View {
             sidebarRow(.board)
             sidebarRow(.workItems)
             sidebarRow(.timeline)
+            if isAdministrator {
+                sidebarRow(.admin)
+            }
         }
         .listStyle(.sidebar)
         #else
@@ -230,10 +236,10 @@ struct MainNavigationView: View {
     private func sidebarRow(_ item: AppSection) -> some View {
         Label {
             Text(item.title)
-                .font(.body)
+                .font(Appearance.base(.body))
         } icon: {
             Image(systemName: item.symbolName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(Appearance.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(
@@ -245,9 +251,23 @@ struct MainNavigationView: View {
         .tag(item)
     }
 
+    /// Only administrators see the Admin section.
+    private var isAdministrator: Bool {
+        AuthSession.shared.current?.role == .administrator
+    }
+
     @ViewBuilder
     private func sectionContent(_ section: AppSection) -> some View {
-        if let project = selectedProject {
+        if section == .admin {
+            if isAdministrator {
+                AdminPanelView(project: selectedProject) {
+                    selectedProjectID = projects.first { $0.id != selectedProject?.id }?.id.uuidString ?? ""
+                    self.section = .home
+                }
+            } else {
+                ContentUnavailableView("Administrators Only", systemImage: "lock", description: Text("Sign in as an administrator to use this panel."))
+            }
+        } else if let project = selectedProject {
             switch section {
             case .home:
                 HomeDashboardView(project: project)
@@ -259,6 +279,8 @@ struct MainNavigationView: View {
                 EpicsView(project: project)
             case .timeline:
                 TimelineView(project: project)
+            case .admin:
+                EmptyView()
             }
         } else {
             ContentUnavailableView {

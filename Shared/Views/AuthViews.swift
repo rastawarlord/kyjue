@@ -23,7 +23,7 @@ struct FirstRunView: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity)
-            if let message { Text(message).font(.caption).foregroundStyle(.red) }
+            if let message { Text(message).font(Appearance.base(.caption)).foregroundStyle(.red) }
         }
     }
 
@@ -69,7 +69,7 @@ struct LoginView: View {
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity)
                 .disabled(username.trimmed.isEmpty || secret.isEmpty)
-            if let message { Text(message).font(.caption).foregroundStyle(.red) }
+            if let message { Text(message).font(Appearance.base(.caption)).foregroundStyle(.red) }
         }
         .onAppear {
             // Prefill the last successful username when Remember me was on.
@@ -100,9 +100,9 @@ struct AuthCard<Content: View>: View {
     var body: some View {
         VStack(spacing: 16) {
             AppLogo(size: 52)
-            Text(title).font(.title2.bold())
+            Text(title).font(Appearance.base(.title2).bold())
             Text(subtitle)
-                .font(.callout)
+                .font(Appearance.base(.callout))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             VStack(spacing: 10) { content }

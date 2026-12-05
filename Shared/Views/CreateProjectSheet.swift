@@ -40,7 +40,7 @@ struct CreateProjectSheet: View {
                             if normalized != newValue { key = normalized }
                         }
                     if let keyError {
-                        Text(keyError).font(.caption).foregroundStyle(.red)
+                        Text(keyError).font(Appearance.base(.caption)).foregroundStyle(.red)
                     }
                     TextField("Category", text: $category)
                     TextField("Lead", text: $lead)

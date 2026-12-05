@@ -5,7 +5,7 @@ struct PriorityBadge: View {
 
     var body: some View {
         Label(priority.description, systemImage: "arrow.up")
-            .font(.caption2.weight(.semibold))
+            .font(Appearance.base(.caption2).weight(.semibold))
             .labelStyle(.titleAndIcon)
             .foregroundStyle(color)
     }
@@ -26,7 +26,7 @@ struct StatusBadge: View {
 
     var body: some View {
         Text(status.description)
-            .font(.caption2.weight(.semibold))
+            .font(Appearance.base(.caption2).weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(Capsule().fill(color.opacity(0.18)))
@@ -54,17 +54,17 @@ struct WorkItemRow: View {
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.itemKey)
-                    .font(.caption.monospaced())
+                    .font(Appearance.base(.caption).monospaced())
                     .foregroundStyle(.secondary)
                 Text(item.summary)
-                    .font(.body)
+                    .font(Appearance.base(.body))
                     .lineLimit(2)
                 HStack(spacing: 8) {
                     StatusBadge(status: item.status)
                     PriorityBadge(priority: item.priority)
                     if !item.labels.isEmpty {
                         Text(item.labels.joined(separator: ", "))
-                            .font(.caption2)
+                            .font(Appearance.base(.caption2))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -83,7 +83,7 @@ struct ChildProgressBar: View {
         VStack(alignment: .leading, spacing: 4) {
             ProgressView(value: Double(done), total: Double(max(total, 1)))
             Text("\(done) of \(total) done")
-                .font(.caption)
+                .font(Appearance.base(.caption))
                 .foregroundStyle(.secondary)
         }
     }
@@ -120,7 +120,7 @@ struct BoardCard: View {
                     Image(systemName: item.type.symbolName)
                         .foregroundStyle(.secondary)
                     Text(item.itemKey)
-                        .font(.caption.monospaced())
+                        .font(Appearance.base(.caption).monospaced())
                         .foregroundStyle(.secondary)
                     Spacer()
                     if item.status == .done {
@@ -128,10 +128,10 @@ struct BoardCard: View {
                             .foregroundStyle(KyjuePalette.green)
                     }
                 }
-                .font(.caption)
+                .font(Appearance.base(.caption))
 
                 Text(item.summary)
-                    .font(.subheadline)
+                    .font(Appearance.base(.subheadline))
                     .foregroundStyle(item.status == .done ? .secondary : .primary)
                     .strikethrough(item.status == .done)
                     .multilineTextAlignment(.leading)
@@ -143,7 +143,7 @@ struct BoardCard: View {
                     }
                     Spacer(minLength: 8)
                     Text(initials)
-                        .font(.caption2.bold())
+                        .font(Appearance.base(.caption2).bold())
                         .foregroundStyle(.white)
                         .frame(width: 24, height: 24)
                         .background(Circle().fill(KyjuePalette.violet.gradient))

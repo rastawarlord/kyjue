@@ -137,7 +137,7 @@ struct TimelineView: View {
             if !unscheduled.isEmpty {
                 Divider()
                 Text("Unscheduled: " + unscheduled.map(\.itemKey).joined(separator: ", "))
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -169,10 +169,10 @@ struct TimelineView: View {
             .frame(width: 220)
 
             Label("Blocking dependency", systemImage: "arrow.right")
-                .font(.caption)
+                .font(Appearance.base(.caption))
                 .foregroundStyle(.secondary)
             Label("Conflict: blocked item starts before its blocker ends", systemImage: "exclamationmark.triangle")
-                .font(.caption)
+                .font(Appearance.base(.caption))
                 .foregroundStyle(.red)
 
             Spacer()
@@ -189,7 +189,7 @@ struct TimelineView: View {
                 .frame(width: labelWidth + layout.totalWidth, height: rulerHeight)
             ForEach(ticks, id: \.self) { tick in
                 Text(tickLabel(tick))
-                    .font(.caption2)
+                    .font(Appearance.base(.caption2))
                     .foregroundStyle(.secondary)
                     .fixedSize()
                     .offset(x: labelWidth + layout.x(tick) + 4, y: 7)
@@ -239,9 +239,9 @@ struct TimelineView: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(program.name)
-                    .font(.callout.bold())
+                    .font(Appearance.base(.callout).bold())
                 Text("\(program.startDate.formatted(date: .abbreviated, time: .omitted)) – \(program.endDate.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption2)
+                    .font(Appearance.base(.caption2))
                     .foregroundStyle(.secondary)
             }
             .frame(width: labelWidth, alignment: .leading)
@@ -270,7 +270,7 @@ struct TimelineView: View {
                 .fill(KyjuePalette.blue.gradient)
                 .overlay(alignment: .leading) {
                     Text(segment.label)
-                        .font(.caption.bold())
+                        .font(Appearance.base(.caption).bold())
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .padding(.horizontal, 8)
@@ -285,7 +285,7 @@ struct TimelineView: View {
                 .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .overlay(alignment: .leading) {
                     Text(segment.label)
-                        .font(.caption2)
+                        .font(Appearance.base(.caption2))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .padding(.horizontal, 6)
@@ -311,10 +311,10 @@ struct TimelineView: View {
         HStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(item.itemKey)
-                    .font(.caption.monospaced())
+                    .font(Appearance.base(.caption).monospaced())
                     .foregroundStyle(.secondary)
                 Text(item.summary)
-                    .font(.callout)
+                    .font(Appearance.base(.callout))
                     .lineLimit(1)
             }
             .frame(width: labelWidth, height: rowHeight, alignment: .leading)
@@ -328,7 +328,7 @@ struct TimelineView: View {
                 bar(for: item)
             }
         }
-        .background(item.id == selectedID ? Color.accentColor.opacity(0.08) : Color.clear)
+        .background(item.id == selectedID ? Appearance.accent.opacity(0.08) : Color.clear)
     }
 
     private func bar(for item: WorkItem) -> some View {
@@ -352,7 +352,7 @@ struct TimelineView: View {
                     Text(item.summary)
                         .lineLimit(1)
                 }
-                .font(.caption)
+                .font(Appearance.base(.caption))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6)
             }
@@ -426,10 +426,10 @@ struct TimelineView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.itemKey)
-                    .font(.caption.monospaced())
+                    .font(Appearance.base(.caption).monospaced())
                     .foregroundStyle(.secondary)
                 Text(item.summary)
-                    .font(.headline)
+                    .font(Appearance.base(.headline))
                     .lineLimit(1)
             }
             .frame(width: 240, alignment: .leading)
@@ -442,7 +442,7 @@ struct TimelineView: View {
 
             if let start = item.targetStart, let end = item.targetEnd, end < start {
                 Label("End is before start", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.red)
             }
 

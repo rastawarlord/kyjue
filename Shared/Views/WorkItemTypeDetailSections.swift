@@ -115,7 +115,7 @@ struct WorkItemTypeDetailSections: View {
                 .disabled(!WorkItemService.canApprove(item))
                 if !WorkItemService.canApprove(item) {
                     Text("Only \(item.approver) can record this approval.")
-                        .font(.caption)
+                        .font(Appearance.base(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -228,7 +228,7 @@ struct EstimateRow: View {
                 .onAppear { draft = current }
             if !isValidDraft {
                 Text(message)
-                    .font(.caption)
+                    .font(Appearance.base(.caption))
                     .foregroundStyle(.red)
             }
         }
