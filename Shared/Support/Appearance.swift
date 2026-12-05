@@ -312,8 +312,10 @@ extension View {
             .foregroundStyle(Appearance.text)
             .scrollContentBackground(.hidden)
             .background(Appearance.background.ignoresSafeArea())
+            #if os(macOS)
             .toolbarBackground(Appearance.background, for: .windowToolbar)
             .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+            #endif
     }
 }
 

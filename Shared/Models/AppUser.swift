@@ -39,6 +39,8 @@ final class AppUser {
     var textSizesJSON: String = ""
     /// Home card order, size, and width for this account, as JSON (see HomeCardLayout). Empty means the default layout.
     var cardLayoutJSON: String = ""
+    /// Rotation lock on iPad: "automatic", "portrait", or "landscape" (see OrientationLock). Empty or unknown means automatic.
+    var orientationLock: String = "automatic"
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username

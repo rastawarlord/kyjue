@@ -14,10 +14,16 @@ final class AuthSession {
         AppearanceStore.shared.adoptUserTextSizes(user.textSizesJSON)
         // Item history and comments use this name as their author.
         UserDefaults.standard.set(user.displayName, forKey: "kyjue.currentUser")
+        #if os(iOS)
+        OrientationLock.apply(OrientationLock(rawValue: user.orientationLock) ?? .automatic)
+        #endif
     }
 
     func signOut() {
         current = nil
         AppearanceStore.shared.adoptUserTextSizes("")
+        #if os(iOS)
+        OrientationLock.apply(.automatic)
+        #endif
     }
 }

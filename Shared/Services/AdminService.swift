@@ -22,8 +22,17 @@ enum AdminService {
 
     static var root: URL {
         if let rootOverride { return rootOverride }
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Documents/kyjue-admin", directoryHint: .isDirectory)
+        return userHome.appending(path: "Documents/kyjue-admin", directoryHint: .isDirectory)
+    }
+
+    /// The folder the admin tools write under: the home folder on macOS, the app's own container on iOS.
+    static var userHome: URL {
+        #if os(macOS)
+        FileManager.default.homeDirectoryForCurrentUser
+        #else
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.deletingLastPathComponent()
+            ?? FileManager.default.temporaryDirectory
+        #endif
     }
 
     static func folderURL(_ folder: Folder) throws -> URL {
@@ -141,6 +150,10 @@ enum AdminService {
 
     /// Crash files for this app in the system diagnostics folder, newest first.
     static func systemCrashReports() -> [URL] {
+        #if os(iOS)
+        // iOS does not expose the system diagnostics folder to apps.
+        return []
+        #else
         let diagnostics = FileManager.default.homeDirectoryForCurrentUser
             .appending(path: "Library/Logs/DiagnosticReports", directoryHint: .isDirectory)
         guard let entries = try? FileManager.default.contentsOfDirectory(at: diagnostics, includingPropertiesForKeys: [.contentModificationDateKey]) else {
@@ -149,6 +162,7 @@ enum AdminService {
         return entries
             .filter { $0.lastPathComponent.lowercased().hasPrefix("kyjue") }
             .sorted { modified($0) > modified($1) }
+        #endif
     }
 
     /// A GitHub "new issue" link with the app version filled in. It opens in the browser and nothing is posted until you submit.
@@ -177,7 +191,7 @@ enum AdminService {
         try requireAdministrator()
         let bundle = try folderURL(.crashReports).appending(path: "crash-\(stamp(now))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let home = userHome.path
         let reports = systemCrashReports()
         var copied: [String] = []
         for report in reports {

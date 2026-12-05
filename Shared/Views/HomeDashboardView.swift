@@ -205,7 +205,9 @@ struct HomeDashboardView: View {
             .help("Put a deleted card back at the bottom of the page")
             Spacer()
             Button("Reset Card Layout") { commit(HomeCardLayout.defaultLayout) }
+                #if os(macOS)
                 .buttonStyle(.link)
+                #endif
                 .help("Put the cards back in their default order and sizes")
         }
     }

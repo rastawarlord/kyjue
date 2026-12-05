@@ -48,10 +48,6 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Shared
-        excludes:
-          - Services/AdminService.swift
-          - Services/BackupService.swift
-          - Views/AdminPanelView.swift
       - path: Apps/iPad
     settings:
       base:

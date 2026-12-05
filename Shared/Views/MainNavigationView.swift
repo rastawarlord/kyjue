@@ -91,12 +91,14 @@ struct MainNavigationView: View {
             advanceSprints()
         }
         .onChange(of: selectedProjectID) { _, _ in advanceSprints() }
+        #if os(macOS)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                     .help("Settings")
             }
         }
+        #endif
         .alert("Can't move to Done", isPresented: Binding(
             get: { blockedMessage != nil },
             set: { if !$0 { blockedMessage = nil } }
