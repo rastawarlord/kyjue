@@ -17,10 +17,11 @@ Needs macOS, Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 Full guides are in [`docs/`](docs/README.md):
 
+- [Features](docs/features.md)
 - [Build and project layout](docs/build.md)
 - [Ticket types](docs/ticket-types.md) and [field specifications](docs/fields-spec.md)
 - [AI agents](docs/agents/README.md) and the [human and agent workflow](docs/agents/WORKFLOW.md)
-- [Progress](PROGRESS.md)
+- [Progress](docs/progress.md)
 
 ## Contributing
 

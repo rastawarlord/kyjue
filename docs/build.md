@@ -30,4 +30,3 @@ Only the macOS app is being built now. The iPhone, iPad, and Apple Watch targets
 | `Tests/` | Unit and UI tests (testing is deferred for now) |
 | `docs/` | Ticket rules, field specifications, agent guides, and this page |
 | `scripts/` | Packaging, checks, and the ticket checker |
-| `.gitlab/` | Code owners for review |

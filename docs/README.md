@@ -2,6 +2,11 @@
 
 Start here for the full guides. The project's front page is the [README](../README.md).
 
+## Overview
+
+- [Features](features.md): what the app does and what is still being built
+- [Progress](progress.md): the checklist of work done and not done
+
 ## Build and layout
 
 - [Build and project layout](build.md)
