@@ -10,7 +10,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .board: "Kanban Board"
-        case .workItems: "Work Items"
+        case .workItems: "Backlog"
         case .epics: "Epics"
         case .timeline: "Timeline"
         }
@@ -164,44 +164,44 @@ struct MainNavigationView: View {
         }
     }
 
+    /// Project header: a larger, filled card so it reads as a different level from the navigation below.
     private var sidebarHeader: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(KyjuePalette.blue.gradient)
-                .frame(width: 30, height: 30)
+                .frame(width: 44, height: 44)
                 .overlay {
                     Text("K")
-                        .font(.headline.bold())
+                        .font(.title2.bold())
                         .foregroundStyle(.white)
                 }
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Kyjue")
-                    .font(.headline)
+                    .font(.title3.bold())
                 Text(selectedProject.map { "Project \($0.key)" } ?? "No project")
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.appCardBackground)
+        )
+        .padding(.horizontal, 12)
         .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.bottom, 12)
     }
 
     private var sidebarList: some View {
         #if os(macOS)
+        // Navigation only: no section headings. Epics stays reachable from the Go menu.
         List(selection: Binding(get: { section }, set: { if let new = $0 { section = new } })) {
-            Section("Overview") {
-                sidebarRow(.home)
-            }
-            Section("Work") {
-                sidebarRow(.board)
-                sidebarRow(.workItems)
-                sidebarRow(.epics)
-            }
-            Section("Plan") {
-                sidebarRow(.timeline)
-            }
+            sidebarRow(.home)
+            sidebarRow(.board)
+            sidebarRow(.workItems)
+            sidebarRow(.timeline)
         }
         .listStyle(.sidebar)
         #else
@@ -218,7 +218,10 @@ struct MainNavigationView: View {
     }
 
     private func sidebarRow(_ item: AppSection) -> some View {
-        HStack(spacing: 10) {
+        Label {
+            Text(item.title)
+                .font(.body)
+        } icon: {
             Image(systemName: item.symbolName)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
@@ -227,10 +230,8 @@ struct MainNavigationView: View {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(item.tint.gradient)
                 )
-            Text(item.title)
-                .font(.body)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
         .tag(item)
     }
 
