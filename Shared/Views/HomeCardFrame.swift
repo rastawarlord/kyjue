@@ -1,60 +1,67 @@
 import SwiftUI
 
-/// A Home card you can move and resize. Drag the grip to move it, drag its right edge to change its width,
-/// and drag its bottom edge to change its height. Other cards can be dropped onto it to take its place.
+/// Scales Home's card text with the window, so cards stay readable when the window is resized.
+enum HomeScale {
+    /// The window size where text is at its normal size. Smaller windows shrink text, larger ones grow it, within limits.
+    static let reference = CGSize(width: 1280, height: 820)
+
+    static func factor(for size: CGSize) -> CGFloat {
+        let ratio = min(size.width / reference.width, size.height / reference.height)
+        return min(max(ratio, 0.75), 1.5)
+    }
+}
+
+/// What the user chose from a card's menu or dropped onto it.
+enum HomeCardAction {
+    case moveUp, moveDown, moveToNewRow, delete
+    /// Another card was dropped onto this one. The associated value is the dragged card.
+    case dropped(HomeCardID)
+}
+
+/// A Home card. It takes its size from the grid around it. Its title size scales with the window.
 struct HomeCardFrame<Content: View>: View {
-    let setting: HomeCardSetting
-    let title: String
-    let titleSize: Double
+    let id: HomeCardID
+    let titleSize: CGFloat
     var titleColor: Color = .primary
     var centerTitle = false
-    let onChange: (HomeCardSetting) -> Void
-    let onDropCard: (HomeCardID) -> Void
+    let onAction: (HomeCardAction) -> Void
     @ViewBuilder let content: Content
 
-    @GestureState private var heightDelta: CGFloat = 0
     @State private var isDropTargeted = false
 
     init(
-        setting: HomeCardSetting,
-        title: String,
-        titleSize: Double,
+        id: HomeCardID,
+        titleSize: CGFloat,
         titleColor: Color = .primary,
         centerTitle: Bool = false,
-        onChange: @escaping (HomeCardSetting) -> Void,
-        onDropCard: @escaping (HomeCardID) -> Void,
+        onAction: @escaping (HomeCardAction) -> Void,
         @ViewBuilder content: () -> Content
     ) {
-        self.setting = setting
-        self.title = title
+        self.id = id
         self.titleSize = titleSize
         self.titleColor = titleColor
         self.centerTitle = centerTitle
-        self.onChange = onChange
-        self.onDropCard = onDropCard
+        self.onAction = onAction
         self.content = content()
     }
 
     var body: some View {
-        let height = HomeCardLayout.clampHeight(setting.height + heightDelta)
         VStack(alignment: .leading, spacing: 10) {
             header
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 14).stroke(Color.accentColor, lineWidth: 2)
             }
         }
-        .overlay(alignment: .trailing) { widthHandle }
-        .overlay(alignment: .bottom) { heightHandle }
         .dropDestination(for: String.self) { items, _ in
-            guard let raw = items.first, let id = HomeCardID(rawValue: raw) else { return false }
-            onDropCard(id)
+            guard let raw = items.first, let dragged = HomeCardID(rawValue: raw), dragged != id else { return false }
+            onAction(.dropped(dragged))
             return true
         } isTargeted: { isDropTargeted = $0 }
     }
@@ -63,20 +70,20 @@ struct HomeCardFrame<Content: View>: View {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.secondary)
-                .help("Drag to move this card")
-                .draggable(setting.id.rawValue)
-            Text(title)
+                .help("Drag onto another card to put this card in its row")
+                .draggable(id.rawValue)
+            Text(id.title)
                 .font(Appearance.system(size: titleSize, weight: .bold))
                 .foregroundStyle(titleColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, alignment: centerTitle ? .center : .leading)
             Menu {
-                Button(setting.fullWidth ? "Make Half Width" : "Make Full Width") {
-                    var changed = setting
-                    changed.fullWidth.toggle()
-                    onChange(changed)
-                }
-                Button("Taller") { resize(by: 40) }
-                Button("Shorter") { resize(by: -40) }
+                Button("Move Up a Row") { onAction(.moveUp) }
+                Button("Move Down a Row") { onAction(.moveDown) }
+                Button("Move to Its Own Row at the Bottom") { onAction(.moveToNewRow) }
+                Divider()
+                Button("Delete Card", role: .destructive) { onAction(.delete) }
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .foregroundStyle(.secondary)
@@ -86,46 +93,34 @@ struct HomeCardFrame<Content: View>: View {
             .help("Card options")
         }
     }
+}
 
-    private func resize(by amount: Double) {
-        var changed = setting
-        changed.height = HomeCardLayout.clampHeight(setting.height + amount)
-        onChange(changed)
-    }
+/// A thin bar between two cards in a row (`isColumn` true) or between two rows (false).
+/// Dragging it moves the boundary, so one card grows as its neighbour shrinks. Neither can reach zero.
+struct HomeDivider: View {
+    let isColumn: Bool
+    let onChange: (CGFloat) -> Void
+    let onEnd: (CGFloat) -> Void
 
-    /// A thin strip on the right edge. Dragging right past 80 points makes the card full width; left makes it half.
-    private var widthHandle: some View {
+    var body: some View {
         Color.clear
-            .frame(width: 12)
+            .frame(width: isColumn ? 16 : nil, height: isColumn ? nil : 16)
+            .frame(maxWidth: isColumn ? 16 : .infinity, maxHeight: isColumn ? .infinity : 16)
+            .overlay {
+                Capsule()
+                    .fill(.secondary.opacity(0.35))
+                    .frame(width: isColumn ? 4 : 56, height: isColumn ? 56 : 4)
+            }
             .contentShape(Rectangle())
-            .help("Drag left or right to change width")
+            .help(isColumn ? "Drag left or right to change this card's width" : "Drag up or down to change this row's height")
             .gesture(
-                DragGesture()
-                    .onEnded { value in
-                        var changed = setting
-                        if value.translation.width > 80 { changed.fullWidth = true }
-                        if value.translation.width < -80 { changed.fullWidth = false }
-                        if changed != setting { onChange(changed) }
-                    }
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in onChange(amount(value)) }
+                    .onEnded { value in onEnd(amount(value)) }
             )
     }
 
-    /// A grip at the bottom edge. Dragging it changes the height while you drag.
-    private var heightHandle: some View {
-        Capsule()
-            .fill(.secondary.opacity(0.4))
-            .frame(width: 56, height: 5)
-            .frame(maxWidth: .infinity, minHeight: 16)
-            .contentShape(Rectangle())
-            .help("Drag up or down to change height")
-            .gesture(
-                DragGesture()
-                    .updating($heightDelta) { value, state, _ in state = value.translation.height }
-                    .onEnded { value in
-                        var changed = setting
-                        changed.height = HomeCardLayout.clampHeight(setting.height + value.translation.height)
-                        onChange(changed)
-                    }
-            )
+    private func amount(_ value: DragGesture.Value) -> CGFloat {
+        isColumn ? value.translation.width : value.translation.height
     }
 }

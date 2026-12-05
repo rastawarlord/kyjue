@@ -15,81 +15,228 @@ enum HomeCardID: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// One card's place and size on Home. Half-width cards share a row; full-width cards take a row.
-struct HomeCardSetting: Codable, Equatable, Identifiable, Sendable {
+/// A card's share of its row's width. The shares in one row add up to 1.
+struct HomeCardSlot: Codable, Equatable, Sendable {
     var id: HomeCardID
-    var fullWidth: Bool
-    /// Height in points.
-    var height: Double
+    var width: Double
 }
 
-/// Stores and arranges each account's Home cards.
+/// A row of cards. `height` is the row's share of the grid height, compared with the other rows.
+struct HomeRow: Codable, Equatable, Sendable {
+    var height: Double
+    var cards: [HomeCardSlot]
+}
+
+/// Every card on Home, in rows, top to bottom.
+struct HomeLayout: Codable, Equatable, Sendable {
+    var rows: [HomeRow]
+
+    func row(of id: HomeCardID) -> Int? {
+        rows.firstIndex { $0.cards.contains { $0.id == id } }
+    }
+
+    var placed: Set<HomeCardID> {
+        Set(rows.flatMap { $0.cards.map(\.id) })
+    }
+}
+
+/// Arranges the Home cards. Every rule keeps cards from overlapping, keeps every card at least a minimum size,
+/// and never removes a row's last card without also removing the row.
 enum HomeCardLayout {
-    static let heightRange: ClosedRange<Double> = 180...720
+    /// More cards than this in one row would be too narrow to read.
+    static let maxCardsPerRow = 3
+    /// The smallest share of a row's width a card can be resized to. A card never reaches zero.
+    static let minCardShare = 0.15
+    /// The smallest weight a row can be resized to.
+    static let minRowShare = 0.25
 
-    /// The layout a new account starts with: four cards in two rows, then Epic Progress across the page.
-    static let defaultCards: [HomeCardSetting] = [
-        HomeCardSetting(id: .status, fullWidth: false, height: 300),
-        HomeCardSetting(id: .flow, fullWidth: false, height: 300),
-        HomeCardSetting(id: .types, fullWidth: false, height: 300),
-        HomeCardSetting(id: .activity, fullWidth: false, height: 320),
-        HomeCardSetting(id: .epics, fullWidth: true, height: 240),
-    ]
+    /// Four cards in two rows, then Epic Progress across the page.
+    static let defaultLayout = HomeLayout(rows: [
+        HomeRow(height: 1, cards: [HomeCardSlot(id: .status, width: 0.5), HomeCardSlot(id: .flow, width: 0.5)]),
+        HomeRow(height: 1, cards: [HomeCardSlot(id: .types, width: 0.5), HomeCardSlot(id: .activity, width: 0.5)]),
+        HomeRow(height: 0.8, cards: [HomeCardSlot(id: .epics, width: 1)]),
+    ])
 
-    static func clampHeight(_ value: Double) -> Double {
-        min(max(value, heightRange.lowerBound), heightRange.upperBound)
+    // MARK: - Saving
+
+    /// The layout from an account's saved JSON. Empty or unreadable JSON gives the default layout.
+    /// The first version of this layout is read too, so the change does not reset anything.
+    static func decode(_ json: String) -> HomeLayout {
+        guard !json.isEmpty, let data = json.data(using: .utf8) else { return defaultLayout }
+        if let layout = try? JSONDecoder().decode(HomeLayout.self, from: data) {
+            return normalized(layout)
+        }
+        if let legacy = try? JSONDecoder().decode([LegacyCard].self, from: data) {
+            return normalized(migrate(legacy))
+        }
+        return defaultLayout
     }
 
-    /// Reads a saved layout. Unknown or missing cards are added at their default place, and duplicates are dropped.
-    static func decode(_ json: String) -> [HomeCardSetting] {
-        guard let data = json.data(using: .utf8),
-              let saved = try? JSONDecoder().decode([HomeCardSetting].self, from: data) else {
-            return defaultCards
-        }
-        var seen = Set<HomeCardID>()
-        var result: [HomeCardSetting] = []
-        for var card in saved where !seen.contains(card.id) {
-            seen.insert(card.id)
-            card.height = clampHeight(card.height)
-            result.append(card)
-        }
-        for card in defaultCards where !seen.contains(card.id) {
-            result.append(card)
-        }
-        return result
-    }
-
-    static func encode(_ cards: [HomeCardSetting]) -> String {
-        guard let data = try? JSONEncoder().encode(cards) else { return "" }
+    static func encode(_ layout: HomeLayout) -> String {
+        guard let data = try? JSONEncoder().encode(normalized(layout)) else { return "" }
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Groups cards into rows. Two half-width cards share a row. A half-width card with no partner takes the whole row.
-    static func rows(_ cards: [HomeCardSetting]) -> [[HomeCardSetting]] {
-        var rows: [[HomeCardSetting]] = []
-        var pending: HomeCardSetting?
+    /// Repairs a layout. Duplicate and unknown cards are dropped, missing cards are added in a new row at the bottom,
+    /// widths are made to add up to 1, and empty rows are removed.
+    static func normalized(_ layout: HomeLayout) -> HomeLayout {
+        var seen = Set<HomeCardID>()
+        var rows: [HomeRow] = []
+        for row in layout.rows {
+            let cards = row.cards.filter { seen.insert($0.id).inserted }.prefix(maxCardsPerRow)
+            guard !cards.isEmpty else { continue }
+            rows.append(HomeRow(height: max(row.height, minRowShare), cards: shares(Array(cards))))
+        }
+        for id in HomeCardID.allCases where !seen.contains(id) {
+            rows.append(HomeRow(height: 1, cards: [HomeCardSlot(id: id, width: 1)]))
+        }
+        return rows.isEmpty ? defaultLayout : HomeLayout(rows: rows)
+    }
+
+    /// Scales widths to add up to 1. If any card would fall below the minimum, the row is made even instead.
+    private static func shares(_ cards: [HomeCardSlot]) -> [HomeCardSlot] {
+        let total = cards.reduce(0) { $0 + max($1.width, 0) }
+        guard total > 0 else { return equalized(cards) }
+        let scaled = cards.map { HomeCardSlot(id: $0.id, width: max($0.width, 0) / total) }
+        return scaled.allSatisfy({ $0.width >= minCardShare - 1e-9 }) ? scaled : equalized(cards)
+    }
+
+    /// Makes every card in a row the same width. This is the snap-to-fit when a card joins or leaves a row.
+    private static func equalized(_ cards: [HomeCardSlot]) -> [HomeCardSlot] {
+        guard !cards.isEmpty else { return cards }
+        let share = 1 / Double(cards.count)
+        return cards.map { HomeCardSlot(id: $0.id, width: share) }
+    }
+
+    // MARK: - Resizing
+
+    /// Moves the boundary between two neighbouring cards in one row. `fraction` is a share of the row's width.
+    /// Neither card can shrink below `minCardShare`.
+    static func resizeColumns(_ layout: HomeLayout, row: Int, divider: Int, by fraction: Double) -> HomeLayout {
+        guard layout.rows.indices.contains(row), layout.rows[row].cards.indices.contains(divider + 1) else { return layout }
+        var result = layout
+        var cards = result.rows[row].cards
+        let pair = cards[divider].width + cards[divider + 1].width
+        let left = min(max(cards[divider].width + fraction, minCardShare), pair - minCardShare)
+        cards[divider].width = left
+        cards[divider + 1].width = pair - left
+        result.rows[row].cards = cards
+        return result
+    }
+
+    /// Moves the boundary between two neighbouring rows. `weight` is a change in the rows' height weights.
+    /// Neither row can shrink below `minRowShare`.
+    static func resizeRows(_ layout: HomeLayout, divider: Int, by weight: Double) -> HomeLayout {
+        guard layout.rows.indices.contains(divider + 1) else { return layout }
+        var result = layout
+        let pair = result.rows[divider].height + result.rows[divider + 1].height
+        let top = min(max(result.rows[divider].height + weight, minRowShare), pair - minRowShare)
+        result.rows[divider].height = top
+        result.rows[divider + 1].height = pair - top
+        return result
+    }
+
+    // MARK: - Moving, adding, deleting
+
+    /// Moves a card onto another card, to the position just before it. If that row is full, the card gets its own row above.
+    static func drop(_ id: HomeCardID, onto target: HomeCardID, in layout: HomeLayout) -> HomeLayout {
+        guard id != target, layout.placed.contains(target) else { return layout }
+        let removed = removing(id, from: layout)
+        guard let row = removed.row(of: target) else { return layout }
+        return placing(id, inRow: row, before: target, in: removed)
+    }
+
+    /// Moves a card up or down one row. At the top or bottom it gets a new row of its own.
+    static func move(_ id: HomeCardID, up: Bool, in layout: HomeLayout) -> HomeLayout {
+        guard let source = layout.row(of: id) else { return layout }
+        let target = up ? source - 1 : source + 1
+        let sourceEmptied = layout.rows[source].cards.count == 1
+        let removed = removing(id, from: layout)
+        guard target >= 0, target < layout.rows.count else {
+            return insertingRow(id, at: up ? 0 : removed.rows.count, in: removed)
+        }
+        let destination = sourceEmptied && target > source ? target - 1 : target
+        return placing(id, inRow: destination, before: nil, in: removed)
+    }
+
+    /// Gives a card a row of its own at the bottom of the page.
+    static func moveToNewRow(_ id: HomeCardID, in layout: HomeLayout) -> HomeLayout {
+        guard layout.placed.contains(id) else { return layout }
+        return insertingRow(id, at: layout.rows.count, in: removing(id, from: layout))
+    }
+
+    /// Takes a card off the page. Its row snaps to fit the remaining cards.
+    static func delete(_ id: HomeCardID, in layout: HomeLayout) -> HomeLayout {
+        removing(id, from: layout)
+    }
+
+    /// Puts a card that is not on the page back, in a new row at the bottom.
+    static func add(_ id: HomeCardID, in layout: HomeLayout) -> HomeLayout {
+        guard !layout.placed.contains(id) else { return layout }
+        return insertingRow(id, at: layout.rows.count, in: layout)
+    }
+
+    // MARK: - Private helpers
+
+    private static func removing(_ id: HomeCardID, from layout: HomeLayout) -> HomeLayout {
+        var result = layout
+        for index in result.rows.indices where result.rows[index].cards.contains(where: { $0.id == id }) {
+            result.rows[index].cards.removeAll { $0.id == id }
+            result.rows[index].cards = equalized(result.rows[index].cards)
+        }
+        result.rows.removeAll { $0.cards.isEmpty }
+        return result
+    }
+
+    private static func placing(_ id: HomeCardID, inRow index: Int, before target: HomeCardID?, in layout: HomeLayout) -> HomeLayout {
+        guard layout.rows.indices.contains(index) else {
+            return insertingRow(id, at: layout.rows.count, in: layout)
+        }
+        guard layout.rows[index].cards.count < maxCardsPerRow else {
+            return insertingRow(id, at: index, in: layout)
+        }
+        var result = layout
+        let cards = result.rows[index].cards
+        let position = target.flatMap { t in cards.firstIndex { $0.id == t } } ?? cards.count
+        result.rows[index].cards.insert(HomeCardSlot(id: id, width: 0), at: position)
+        result.rows[index].cards = equalized(result.rows[index].cards)
+        return result
+    }
+
+    private static func insertingRow(_ id: HomeCardID, at index: Int, in layout: HomeLayout) -> HomeLayout {
+        var result = layout
+        let position = min(max(index, 0), result.rows.count)
+        result.rows.insert(HomeRow(height: 1, cards: [HomeCardSlot(id: id, width: 1)]), at: position)
+        return result
+    }
+
+    /// The first version of Home stored a flat list. Cards that were side by side become one row.
+    private struct LegacyCard: Decodable {
+        var id: HomeCardID
+        var fullWidth: Bool
+        var height: Double
+    }
+
+    private static func migrate(_ cards: [LegacyCard]) -> HomeLayout {
+        var groups: [[LegacyCard]] = []
+        var pending: LegacyCard?
         for card in cards {
             if card.fullWidth {
-                if let waiting = pending { rows.append([waiting]); pending = nil }
-                rows.append([card])
+                if let waiting = pending { groups.append([waiting]); pending = nil }
+                groups.append([card])
             } else if let waiting = pending {
-                rows.append([waiting, card])
+                groups.append([waiting, card])
                 pending = nil
             } else {
                 pending = card
             }
         }
-        if let waiting = pending { rows.append([waiting]) }
-        return rows
-    }
-
-    /// Moves `id` to sit just before `target`. Returns the cards unchanged when either card is missing.
-    static func move(_ id: HomeCardID, before target: HomeCardID, in cards: [HomeCardSetting]) -> [HomeCardSetting] {
-        guard id != target, let from = cards.firstIndex(where: { $0.id == id }) else { return cards }
-        var result = cards
-        let moving = result.remove(at: from)
-        guard let to = result.firstIndex(where: { $0.id == target }) else { return cards }
-        result.insert(moving, at: to)
-        return result
+        if let waiting = pending { groups.append([waiting]) }
+        // Old heights were in points. Scale them so the tallest row has weight 1.
+        let averages = groups.map { group in group.map(\.height).reduce(0, +) / Double(group.count) }
+        let tallest = max(averages.max() ?? 1, 1)
+        return HomeLayout(rows: zip(groups, averages).map { group, average in
+            HomeRow(height: average / tallest, cards: equalized(group.map { HomeCardSlot(id: $0.id, width: 0) }))
+        })
     }
 }

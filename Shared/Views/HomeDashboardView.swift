@@ -16,14 +16,25 @@ struct HomeDashboardView: View {
     /// Card title size for the signed-in account. Every card title uses it.
     private var cardTitleSize: Double { AuthSession.shared.current?.cardTitleSize ?? HomeTitleStyle.defaultSize }
 
-    /// The saved card order and sizes for the signed-in account.
-    private var cards: [HomeCardSetting] {
+    /// The saved layout for the signed-in account.
+    private var layout: HomeLayout {
         HomeCardLayout.decode(AuthSession.shared.current?.cardLayoutJSON ?? "")
     }
 
-    private func saveCards(_ newCards: [HomeCardSetting]) {
+    /// While a divider is being dragged, the layout as it currently looks. Nil when no drag is running.
+    @State private var preview: HomeLayout?
+    /// The layout when a divider drag started, so each drag step is measured from the start.
+    @State private var dragStart: HomeLayout?
+    /// Height of the header and stat tiles, so the card grid can fill the rest of the window.
+    @State private var topHeight: CGFloat = 0
+
+    private var shownLayout: HomeLayout { preview ?? layout }
+
+    private func commit(_ newLayout: HomeLayout) {
+        preview = nil
+        dragStart = nil
         guard let user = AuthSession.shared.current else { return }
-        user.cardLayoutJSON = HomeCardLayout.encode(newCards)
+        user.cardLayoutJSON = HomeCardLayout.encode(newLayout)
         do {
             try modelContext.save()
         } catch {
@@ -31,15 +42,31 @@ struct HomeDashboardView: View {
         }
     }
 
-    private func updateCard(_ changed: HomeCardSetting) {
-        var all = cards
-        guard let index = all.firstIndex(where: { $0.id == changed.id }) else { return }
-        all[index] = changed
-        saveCards(all)
+    private func apply(_ action: HomeCardAction, to id: HomeCardID) {
+        let current = layout
+        switch action {
+        case .moveUp: commit(HomeCardLayout.move(id, up: true, in: current))
+        case .moveDown: commit(HomeCardLayout.move(id, up: false, in: current))
+        case .moveToNewRow: commit(HomeCardLayout.moveToNewRow(id, in: current))
+        case .delete: commit(HomeCardLayout.delete(id, in: current))
+        case .dropped(let dragged): commit(HomeCardLayout.drop(dragged, onto: id, in: current))
+        }
     }
 
-    private func dropCard(_ id: HomeCardID, before target: HomeCardID) {
-        saveCards(HomeCardLayout.move(id, before: target, in: cards))
+    /// Live update while a column divider is dragged. `span` is the width the row's cards share.
+    private func dragColumns(row: Int, divider: Int, span: CGFloat, amount: CGFloat, ending: Bool) {
+        let base = dragStart ?? layout
+        dragStart = base
+        let resized = HomeCardLayout.resizeColumns(base, row: row, divider: divider, by: Double(amount / max(span, 1)))
+        if ending { commit(resized) } else { preview = resized }
+    }
+
+    /// Live update while a row divider is dragged. `pointsPerWeight` converts points into height weight.
+    private func dragRows(divider: Int, pointsPerWeight: CGFloat, amount: CGFloat, ending: Bool) {
+        let base = dragStart ?? layout
+        dragStart = base
+        let resized = HomeCardLayout.resizeRows(base, divider: divider, by: Double(amount / max(pointsPerWeight, 0.001)))
+        if ending { commit(resized) } else { preview = resized }
     }
 
     private var openCount: Int { items.filter { $0.status != .done }.count }
@@ -99,31 +126,91 @@ struct HomeDashboardView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                statTiles
+        GeometryReader { proxy in
+            let scale = HomeScale.factor(for: proxy.size)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        header
+                        statTiles
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
 
-                VStack(spacing: 16) {
-                    ForEach(Array(HomeCardLayout.rows(cards).enumerated()), id: \.offset) { _, row in
-                        HStack(alignment: .top, spacing: 16) {
-                            ForEach(row) { setting in
-                                cardView(setting)
-                                    .frame(maxWidth: .infinity)
-                            }
+                    cardGrid(scale: scale, height: gridHeight(in: proxy.size.height, scale: scale))
+                    bottomBar
+                }
+                .padding(24)
+            }
+        }
+        .background(Color.appGroupedBackground)
+    }
+
+    /// The grid fills the window below the header. It never gets shorter than a readable row height.
+    private func gridHeight(in windowHeight: CGFloat, scale: CGFloat) -> CGFloat {
+        let fromWindow = windowHeight - topHeight - 48 - 60
+        let minimum = CGFloat(shownLayout.rows.count) * 240 * scale
+        return max(fromWindow, minimum)
+    }
+
+    private func cardGrid(scale: CGFloat, height: CGFloat) -> some View {
+        let gap: CGFloat = 16
+        let current = shownLayout
+        let rowsSpace = max(height - gap * CGFloat(max(current.rows.count - 1, 0)), 1)
+        let totalWeight = max(current.rows.reduce(0) { $0 + $1.height }, 0.001)
+        return GeometryReader { proxy in
+            VStack(spacing: gap) {
+                ForEach(Array(current.rows.enumerated()), id: \.offset) { rowIndex, row in
+                    let rowHeight = rowsSpace * CGFloat(row.height / totalWeight)
+                    rowView(row, rowIndex: rowIndex, width: proxy.size.width, height: rowHeight, scale: scale)
+                    if rowIndex < current.rows.count - 1 {
+                        HomeDivider(isColumn: false) { amount in
+                            dragRows(divider: rowIndex, pointsPerWeight: rowsSpace / totalWeight, amount: amount, ending: false)
+                        } onEnd: { amount in
+                            dragRows(divider: rowIndex, pointsPerWeight: rowsSpace / totalWeight, amount: amount, ending: true)
                         }
                     }
                 }
-                HStack {
-                    Spacer()
-                    Button("Reset Card Layout") { saveCards(HomeCardLayout.defaultCards) }
-                        .buttonStyle(.link)
-                        .help("Put the cards back in their default order and sizes")
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func rowView(_ row: HomeRow, rowIndex: Int, width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
+        let gap: CGFloat = 16
+        let cardsSpace = max(width - gap * CGFloat(max(row.cards.count - 1, 0)), 1)
+        return HStack(spacing: 0) {
+            ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, slot in
+                cardView(slot.id, scale: scale)
+                    .frame(width: cardsSpace * CGFloat(slot.width), height: height)
+                if index < row.cards.count - 1 {
+                    HomeDivider(isColumn: true) { amount in
+                        dragColumns(row: rowIndex, divider: index, span: cardsSpace, amount: amount, ending: false)
+                    } onEnd: { amount in
+                        dragColumns(row: rowIndex, divider: index, span: cardsSpace, amount: amount, ending: true)
+                    }
                 }
             }
-            .padding(24)
         }
-        .background(Color.appGroupedBackground)
+        .frame(width: width, height: height)
+    }
+
+    /// Adds back a card that was deleted, and resets the whole layout.
+    private var bottomBar: some View {
+        let missing = HomeCardID.allCases.filter { !layout.placed.contains($0) }
+        return HStack {
+            Menu("Add Card") {
+                ForEach(missing, id: \.self) { id in
+                    Button(id.title) { commit(HomeCardLayout.add(id, in: layout)) }
+                }
+            }
+            .disabled(missing.isEmpty)
+            .fixedSize()
+            .help("Put a deleted card back at the bottom of the page")
+            Spacer()
+            Button("Reset Card Layout") { commit(HomeCardLayout.defaultLayout) }
+                .buttonStyle(.link)
+                .help("Put the cards back in their default order and sizes")
+        }
     }
 
     // MARK: - Header and stats
@@ -181,19 +268,17 @@ struct HomeDashboardView: View {
 
     // MARK: - Cards
 
-    /// One movable, resizable card. Each card gets its title size and color from the account and Settings.
-    private func cardView(_ setting: HomeCardSetting) -> some View {
-        let isActivity = setting.id == .activity
+    /// One card in the grid. Titles use the account's card title size, scaled to the window.
+    private func cardView(_ id: HomeCardID, scale: CGFloat) -> some View {
+        let isActivity = id == .activity
         return HomeCardFrame(
-            setting: setting,
-            title: setting.id.title,
-            titleSize: cardTitleSize,
+            id: id,
+            titleSize: CGFloat(cardTitleSize) * scale,
             titleColor: isActivity ? HomeTitleStyle.color(from: activityColorHex) : .primary,
             centerTitle: isActivity,
-            onChange: updateCard,
-            onDropCard: { dropCard($0, before: setting.id) }
+            onAction: { apply($0, to: id) }
         ) {
-            switch setting.id {
+            switch id {
             case .status: statusChart
             case .flow: flowChart
             case .types: typeChart
