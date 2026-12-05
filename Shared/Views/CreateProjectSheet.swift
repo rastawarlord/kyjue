@@ -47,6 +47,7 @@ struct CreateProjectSheet: View {
                 }
                 Section("Description") {
                     TextField("What is this project about?", text: $projectDescription, axis: .vertical)
+                        .limitWords($projectDescription)
                         .lineLimit(3...6)
                 }
             }

@@ -186,9 +186,19 @@ struct MarkdownText: View {
         }
     }
 
+    /// Renders inline Markdown. Only web links stay clickable: file, custom, and other schemes show as plain text.
     static func render(_ source: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: source, options: options)) ?? AttributedString(source)
+        var rendered = (try? AttributedString(markdown: source, options: options)) ?? AttributedString(source)
+        let snapshot = rendered
+        for run in snapshot.runs {
+            guard let url = run.link else { continue }
+            let scheme = url.scheme?.lowercased() ?? ""
+            if scheme != "http" && scheme != "https" {
+                rendered[run.range].link = nil
+            }
+        }
+        return rendered
     }
 }
 
@@ -198,27 +208,44 @@ struct CommittedTextField: View {
     let value: String
     var axis: Axis = .horizontal
     var allowEmpty = false
+    /// Long text: edits over the word limit are refused, and a counter shows the count.
+    var wordLimited = false
     let onCommit: (String) -> Void
 
     @State private var draft = ""
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField(title, text: $draft, axis: axis)
-            .focused($isFocused)
-            .onSubmit(commit)
-            .onChange(of: isFocused) { _, focused in
-                if !focused { commit() }
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(title, text: $draft, axis: axis)
+                .focused($isFocused)
+                .onSubmit(commit)
+                .onChange(of: isFocused) { _, focused in
+                    if !focused { commit() }
+                }
+                .onChange(of: draft) { old, new in
+                    if wordLimited && !WorkItemRules.fitsLongText(new) { draft = old }
+                }
+                .onChange(of: value) { _, newValue in
+                    if !isFocused { draft = newValue }
+                }
+                .onAppear { draft = value }
+            if wordLimited {
+                Text("\(WorkItemRules.wordCount(draft)) of \(WorkItemRules.longTextWordLimit) words")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
             }
-            .onChange(of: value) { _, newValue in
-                if !isFocused { draft = newValue }
-            }
-            .onAppear { draft = value }
+        }
     }
 
     private func commit() {
-        let text = draft.trimmed
+        let cleaned = wordLimited ? WorkItemRules.cleanLongText(draft) : draft
+        let text = cleaned.trimmed
         if text == value { return }
+        if wordLimited && !WorkItemRules.fitsLongText(text) {
+            draft = value
+            return
+        }
         guard allowEmpty || !text.isEmpty else {
             draft = value
             return

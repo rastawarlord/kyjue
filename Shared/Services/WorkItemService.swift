@@ -61,6 +61,25 @@ enum WorkItemService {
         record(field: field, from: describe(oldValue), to: describe(newValue), on: item, context: context)
     }
 
+    /// Saves long text after cleaning it. Returns false, and saves nothing, when it is over the limit.
+    @discardableResult
+    static func changeLongText(
+        _ item: WorkItem,
+        _ keyPath: ReferenceWritableKeyPath<WorkItem, String>,
+        to newValue: String,
+        field: String,
+        context: ModelContext
+    ) -> Bool {
+        let cleaned = WorkItemRules.cleanLongText(newValue)
+        guard WorkItemRules.fitsLongText(cleaned) else { return false }
+        change(item, keyPath, to: cleaned, field: field, context: context) { value in
+            if value.isEmpty { return "None" }
+            if value.count <= 80 { return value }
+            return "\(WorkItemRules.wordCount(value)) words"
+        }
+        return true
+    }
+
     /// Status changes also keep resolution in step: Done sets resolution, reopening clears it.
     /// Returns false, and changes nothing, when moving to Done would skip a required field.
     @discardableResult
@@ -124,9 +143,10 @@ enum WorkItemService {
         record(field: "Parent", from: old, to: parent?.itemKey ?? "None", on: item, context: context)
     }
 
+    /// Posts a comment after cleaning it. A comment over the word limit is refused and not saved.
     static func addComment(_ body: String, to item: WorkItem, context: ModelContext) {
-        let text = body.trimmed
-        guard !text.isEmpty else { return }
+        let text = WorkItemRules.cleanLongText(body).trimmed
+        guard !text.isEmpty, WorkItemRules.fitsLongText(text) else { return }
         let comment = ItemComment(body: text, author: currentUser)
         context.insert(comment)
         comment.item = item

@@ -52,7 +52,7 @@ final class ModelAndRuleTests: XCTestCase {
     }
 
     func testBackupRulesMatchTheAgreedLongTextLimitAndSubtaskParents() {
-        XCTAssertEqual(WorkItemRules.longTextLimit, 10_000)
+        XCTAssertEqual(WorkItemRules.longTextWordLimit, 15_000)
         XCTAssertFalse(WorkItemRules.isValidSubtaskParent(nil), "A sub-task with no parent is invalid.")
     }
 }

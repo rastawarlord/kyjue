@@ -68,12 +68,20 @@ struct AdminPanelView: View {
     private func projectSection(_ project: Project) -> some View {
         Section {
             CommittedTextField(title: "Name", value: project.name) { value in
-                AdminService.rename(project, to: value)
-                saveChanges()
+                do {
+                    try AdminService.rename(project, to: value)
+                    saveChanges()
+                } catch {
+                    message = error.localizedDescription
+                }
             }
-            CommittedTextField(title: "Description", value: project.projectDescription, axis: .vertical, allowEmpty: true) { value in
-                AdminService.setDescription(project, to: value)
-                saveChanges()
+            CommittedTextField(title: "Description", value: project.projectDescription, axis: .vertical, allowEmpty: true, wordLimited: true) { value in
+                do {
+                    try AdminService.setDescription(project, to: value)
+                    saveChanges()
+                } catch {
+                    message = error.localizedDescription
+                }
             }
             LabeledContent("Key", value: project.key)
             LabeledContent("Work items", value: "\(project.items.count)")

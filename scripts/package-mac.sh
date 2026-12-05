@@ -8,6 +8,8 @@ OUT="${KYJUE_BUILDS:-$HOME/Documents/kyjue-builds}"
 export PATH="/opt/local/bin:$PATH"
 
 cd "$REPO"
+# Stop the build if the admin panel's security rules have been removed from the source.
+python3 "$REPO/scripts/check_admin_security.py" || { echo "Build stopped: admin security check failed."; exit 1; }
 xcodegen generate >/dev/null
 xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac -destination 'generic/platform=macOS' build > "$OUT.build.log" 2>&1 || {
   echo "Build failed. See $OUT.build.log"; grep -E "error:" "$OUT.build.log" | sort -u | head -20; exit 1; }

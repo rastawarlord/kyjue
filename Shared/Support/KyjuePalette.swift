@@ -38,3 +38,12 @@ extension WorkItemPriority {
         }
     }
 }
+
+extension View {
+    /// Refuses an edit that would take a long text over the word limit. The text keeps its last valid value.
+    func limitWords(_ text: Binding<String>) -> some View {
+        onChange(of: text.wrappedValue) { old, new in
+            if !WorkItemRules.fitsLongText(new) { text.wrappedValue = old }
+        }
+    }
+}

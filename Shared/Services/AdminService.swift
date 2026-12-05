@@ -8,6 +8,11 @@ import OSLog
 enum AdminService {
     private static let log = Logger(subsystem: "org.kyjue", category: "admin")
 
+    /// Every admin action checks the signed-in role itself. The window's check is only the first layer.
+    static func requireAdministrator() throws {
+        guard AuthSession.shared.current?.role == .administrator else { throw AdminError.notAdministrator }
+    }
+
     enum Folder: String, CaseIterable {
         case backups, dumps, logs, crashReports = "crash-reports"
     }
@@ -51,18 +56,21 @@ enum AdminService {
 
     // MARK: - Project changes
 
-    static func rename(_ project: Project, to name: String) {
+    static func rename(_ project: Project, to name: String) throws {
+        try requireAdministrator()
         let value = name.trimmed
         guard !value.isEmpty else { return }
         project.name = value
     }
 
-    static func setDescription(_ project: Project, to text: String) {
+    static func setDescription(_ project: Project, to text: String) throws {
+        try requireAdministrator()
         project.projectDescription = text
     }
 
     /// Deletes the project and every work item, sprint, and program increment in it.
     static func delete(_ project: Project, context: ModelContext) throws {
+        try requireAdministrator()
         let name = project.name
         context.delete(project)
         try context.save()
@@ -72,6 +80,7 @@ enum AdminService {
     // MARK: - CSV dump
 
     static func dumpItemsCSV(_ project: Project, now: Date = .now) throws -> URL {
+        try requireAdministrator()
         let header = ["Key", "Type", "Summary", "Status", "Priority", "Resolution", "Assignee", "Reporter",
                       "Sprint", "Parent", "Labels", "Story Points", "Hours", "Severity", "Approver", "Approved By",
                       "Created", "Updated"]
@@ -95,13 +104,22 @@ enum AdminService {
 
     /// Quotes a field when needed and doubles any inner quote marks (RFC 4180).
     static func csvField(_ value: String) -> String {
-        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return value }
-        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        let safe = neutralize(value)
+        guard safe.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return safe }
+        return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    /// Spreadsheets run a cell that starts with = + - @ (or a tab or carriage return) as a formula.
+    /// An apostrophe in front makes it plain text. Item text comes from any signed-in user, so this matters.
+    static func neutralize(_ value: String) -> String {
+        guard let first = value.first, "=+-@\t\r".contains(first) else { return value }
+        return "'" + value
     }
 
     // MARK: - Activity log
 
     static func exportActivityLog(_ project: Project, now: Date = .now) throws -> URL {
+        try requireAdministrator()
         let iso = Date.ISO8601FormatStyle()
         var lines = ["timestamp\tauthor\titem\tfield\told\tnew"]
         let entries = project.items.flatMap { item in
@@ -111,7 +129,7 @@ enum AdminService {
             lines.append([
                 entry.timestamp.formatted(iso), entry.author, item.itemKey,
                 entry.field, entry.oldValue, entry.newValue
-            ].map { $0.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ") }
+            ].map { neutralize($0.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")) }
                 .joined(separator: "\t"))
         }
         let url = try folderURL(.logs).appending(path: "\(project.key)-activity-\(stamp(now)).tsv")
@@ -156,6 +174,7 @@ enum AdminService {
     /// Copies crash files into a new bundle with the home folder path replaced by "~", plus a summary.
     /// Nothing is sent anywhere.
     static func makeCrashBundle(now: Date = .now) throws -> URL {
+        try requireAdministrator()
         let bundle = try folderURL(.crashReports).appending(path: "crash-\(stamp(now))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
         let home = FileManager.default.homeDirectoryForCurrentUser.path

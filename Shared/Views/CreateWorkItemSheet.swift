@@ -95,8 +95,9 @@ struct CreateWorkItemSheet: View {
                 estimateSection
 
                 if type == .epic || type == .task {
-                    Section("Description (Markdown, up to 10,000 characters)") {
+                    Section("Description (Markdown, up to 15,000 words)") {
                         TextEditor(text: $details)
+                            .limitWords($details)
                             .frame(minHeight: 120)
                     }
                 }

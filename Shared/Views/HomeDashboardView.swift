@@ -228,7 +228,7 @@ struct HomeDashboardView: View {
                     .font(Appearance.base(.caption))
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
-                CommittedTextField(title: "", value: project.projectDescription, axis: .vertical, allowEmpty: true) { value in
+                CommittedTextField(title: "", value: project.projectDescription, axis: .vertical, allowEmpty: true, wordLimited: true) { value in
                     saveProjectChange { project.projectDescription = value }
                 }
                 .foregroundStyle(.secondary)

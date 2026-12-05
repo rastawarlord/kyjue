@@ -175,8 +175,8 @@ struct WorkItemTypeDetailSections: View {
 
     /// A committed text row for one String field. Empty is allowed and stored as "".
     private func text(_ title: String, _ keyPath: ReferenceWritableKeyPath<WorkItem, String>, axis: Axis = .horizontal) -> some View {
-        CommittedTextField(title: title, value: item[keyPath: keyPath], axis: axis, allowEmpty: true) { value in
-            WorkItemService.change(item, keyPath, to: value, field: title, context: modelContext) { $0.isEmpty ? "None" : $0 }
+        CommittedTextField(title: title, value: item[keyPath: keyPath], axis: axis, allowEmpty: true, wordLimited: axis == .vertical) { value in
+            WorkItemService.changeLongText(item, keyPath, to: value, field: title, context: modelContext)
         }
     }
 

@@ -221,6 +221,7 @@ struct WorkItemDetailView: View {
         Section("Description") {
             if isEditingDescription {
                 TextEditor(text: $descriptionDraft)
+                    .limitWords($descriptionDraft)
                     .frame(minHeight: 140)
                     .font(Appearance.base(.body).monospaced())
                 Text("Preview").font(Appearance.base(.caption)).foregroundStyle(.secondary)
@@ -231,7 +232,7 @@ struct WorkItemDetailView: View {
                     }
                     Spacer()
                     Button("Save") {
-                        WorkItemService.change(item, \.details, to: descriptionDraft, field: "Description", context: modelContext, describe: { $0.isEmpty ? "(empty)" : String($0.prefix(80)) })
+                        WorkItemService.changeLongText(item, \.details, to: descriptionDraft, field: "Description", context: modelContext)
                         isEditingDescription = false
                     }
                     .buttonStyle(.borderedProminent)
@@ -308,6 +309,7 @@ struct WorkItemDetailView: View {
             case .comments:
                 HStack {
                     TextField("Add a comment", text: $newComment, axis: .vertical)
+                        .limitWords($newComment)
                     Button("Post") {
                         WorkItemService.addComment(newComment, to: item, context: modelContext)
                         newComment = ""

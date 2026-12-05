@@ -25,6 +25,7 @@ enum BackupService {
         defaults: UserDefaults = .standard,
         now: Date = .now
     ) throws -> URL {
+        try AdminService.requireAdministrator()
         let all = try context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\.name)]))
         let projects = options.scope == .allProjects ? all : all.filter { $0.id == selected?.id }
         let users = try context.fetch(FetchDescriptor<AppUser>(sortBy: [SortDescriptor(\.username)]))
@@ -56,6 +57,7 @@ enum BackupService {
 
     /// Deletes the oldest Kyjue backup files beyond the number to keep. Only files this service made are touched.
     static func pruneBackups(keep: Int) throws {
+        try AdminService.requireAdministrator()
         for url in backupFiles().dropFirst(max(keep, 1)) {
             try FileManager.default.removeItem(at: url)
         }
@@ -76,6 +78,7 @@ enum BackupService {
         defaults: UserDefaults = .standard,
         reloadAppearance: Bool = true
     ) throws -> RestoreReport {
+        try AdminService.requireAdministrator()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let document = try decoder.decode(BackupDocument.self, from: Data(contentsOf: url))
@@ -291,10 +294,12 @@ struct RestoreReport: Equatable, Sendable {
 
 enum AdminError: LocalizedError {
     case unsupportedBackup
+    case notAdministrator
 
     var errorDescription: String? {
         switch self {
         case .unsupportedBackup: "This file is not a Kyjue backup this version can read."
+        case .notAdministrator: "Only an administrator can do this."
         }
     }
 }

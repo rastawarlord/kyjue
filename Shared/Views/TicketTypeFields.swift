@@ -23,6 +23,7 @@ struct TicketTypeFields: View {
     private var epicFields: some View {
         Section("Epic") {
             TextField("Goal", text: $draft.goal, axis: .vertical)
+                .limitWords($draft.goal)
             optionalDate("Target start", $draft.targetStart)
             optionalDate("Target end", $draft.targetEnd)
         }
@@ -33,7 +34,7 @@ struct TicketTypeFields: View {
     @ViewBuilder
     private var storyFields: some View {
         Section {
-            TextEditor(text: $draft.userStory).frame(minHeight: 70)
+            TextEditor(text: $draft.userStory).limitWords($draft.userStory).frame(minHeight: 70)
         } header: {
             Text("User story")
         } footer: {
@@ -41,7 +42,7 @@ struct TicketTypeFields: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         Section {
-            TextEditor(text: $draft.acceptanceCriteria).frame(minHeight: 100)
+            TextEditor(text: $draft.acceptanceCriteria).limitWords($draft.acceptanceCriteria).frame(minHeight: 100)
             if !WorkItemRules.fitsLongText(draft.acceptanceCriteria) {
                 Text("Over the 10,000-character limit.").foregroundStyle(.red)
             }
@@ -70,13 +71,13 @@ struct TicketTypeFields: View {
             TextField("Affected version", text: $draft.affectedVersion)
         }
         Section("Steps to reproduce") {
-            TextEditor(text: $draft.stepsToReproduce).frame(minHeight: 70)
+            TextEditor(text: $draft.stepsToReproduce).limitWords($draft.stepsToReproduce).frame(minHeight: 70)
         }
         Section("Expected result") {
-            TextEditor(text: $draft.expectedResult).frame(minHeight: 50)
+            TextEditor(text: $draft.expectedResult).limitWords($draft.expectedResult).frame(minHeight: 50)
         }
         Section("Actual result") {
-            TextEditor(text: $draft.actualResult).frame(minHeight: 50)
+            TextEditor(text: $draft.actualResult).limitWords($draft.actualResult).frame(minHeight: 50)
         }
     }
 
@@ -86,9 +87,13 @@ struct TicketTypeFields: View {
     private var changeRequestFields: some View {
         Section("Change Request") {
             TextField("Reason", text: $draft.changeReason, axis: .vertical)
+                .limitWords($draft.changeReason)
             TextField("Impact", text: $draft.changeImpact, axis: .vertical)
+                .limitWords($draft.changeImpact)
             TextField("Risk", text: $draft.changeRisk, axis: .vertical)
+                .limitWords($draft.changeRisk)
             TextField("Rollback plan", text: $draft.rollbackPlan, axis: .vertical)
+                .limitWords($draft.rollbackPlan)
             TextField("Approver", text: $draft.approver)
             optionalDate("Planned date", $draft.plannedDate)
         }
@@ -101,6 +106,7 @@ struct TicketTypeFields: View {
         Section("Job") {
             TextField("Schedule or trigger", text: $draft.schedule)
             TextField("Inputs and outputs", text: $draft.inputsOutputs, axis: .vertical)
+                .limitWords($draft.inputsOutputs)
             TextField("Runbook link", text: $draft.runbookLink)
         }
     }

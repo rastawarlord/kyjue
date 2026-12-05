@@ -2,8 +2,11 @@ import Foundation
 
 /// Rules from docs/ticket-types.md. Pure functions, so they can be checked without a store.
 enum WorkItemRules {
-    /// Longest allowed value for editable long text (description, acceptance criteria).
-    static let longTextLimit = 10_000
+    /// Most words allowed in editable long text (description, goal, user story, acceptance criteria, comments).
+    static let longTextWordLimit = 15_000
+
+    /// Hard cap on characters, so a long text cannot grow without bound even with very long words.
+    static let longTextCharacterCap = 200_000
 
     /// A sub-task may only belong to a Story or a Task.
     static let subtaskParentTypes: Set<WorkItemType> = [.story, .task]
@@ -48,8 +51,22 @@ enum WorkItemRules {
         return subtaskParentTypes.contains(parent.type)
     }
 
-    /// Long text fits when it is within the limit.
+    /// Words in a text, split on any whitespace.
+    static func wordCount(_ text: String) -> Int {
+        text.split(whereSeparator: \.isWhitespace).count
+    }
+
+    /// Long text fits when it is within both the word limit and the character cap.
     static func fitsLongText(_ text: String) -> Bool {
-        text.count <= longTextLimit
+        text.count <= longTextCharacterCap && wordCount(text) <= longTextWordLimit
+    }
+
+    /// Removes control characters, keeping line breaks and tabs. Markdown needs them, and nothing else.
+    static func cleanLongText(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: text.unicodeScalars.filter { scalar in
+            scalar == "\n" || scalar == "\t" || !CharacterSet.controlCharacters.contains(scalar)
+        })
+        return String(scalars)
     }
 }
