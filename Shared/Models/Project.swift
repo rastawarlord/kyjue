@@ -19,6 +19,9 @@ final class Project {
     @Relationship(deleteRule: .cascade, inverse: \Sprint.project)
     var sprints: [Sprint] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \ProgramIncrement.project)
+    var programIncrements: [ProgramIncrement] = []
+
     init(name: String, key: String, category: String = "Software", lead: String = "", projectDescription: String = "") {
         self.id = UUID()
         self.name = name

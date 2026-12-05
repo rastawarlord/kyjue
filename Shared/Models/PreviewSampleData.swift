@@ -64,9 +64,13 @@ enum PreviewSampleData {
             item.targetStart = day(8)
             item.targetEnd = day(18)
         }
+        let program = ProgramIncrement(name: "PI 1", startDate: day(-5))
+        context.insert(program)
+        program.project = project
         let sprint = Sprint(name: "Sprint 1", startDate: day(-5), lengthDays: 14)
         context.insert(sprint)
         sprint.project = project
+        sprint.program = program
         listStory.sprint = sprint
         // The switcher story must finish before the list story starts.
         context.insert(WorkItemLink(type: .blocks, source: switcher, target: listStory))

@@ -84,6 +84,11 @@ struct MainNavigationView: View {
                 tabLayout
             }
         }
+        .onAppear { advanceSprints() }
+        .onReceive(Timer.publish(every: 300, on: .main, in: .common).autoconnect()) { _ in
+            advanceSprints()
+        }
+        .onChange(of: selectedProjectID) { _, _ in advanceSprints() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
@@ -275,6 +280,12 @@ struct MainNavigationView: View {
                 )
             }
         }
+    }
+
+    /// Closes sprints whose end date has passed, so their unfinished work rolls forward.
+    private func advanceSprints() {
+        guard let project = selectedProject else { return }
+        SprintService.advance(project, context: modelContext)
     }
 
     /// Makes a project current and records it in the signed-in account's recent list.

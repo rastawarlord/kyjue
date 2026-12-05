@@ -31,10 +31,10 @@ struct TimelineLayout {
     }
 
     /// Covers all scheduled items with padding on both sides, starting on a week boundary.
-    static func make(for items: [WorkItem], scale: TimelineScale, now: Date = .now) -> TimelineLayout {
+    static func make(for items: [WorkItem], scale: TimelineScale, extraDates: [Date] = [], now: Date = .now) -> TimelineLayout {
         let calendar = Calendar.current
-        let starts = items.compactMap(\.targetStart)
-        let ends = items.compactMap(\.targetEnd)
+        let starts = items.compactMap(\.targetStart) + extraDates
+        let ends = items.compactMap(\.targetEnd) + extraDates
         let lower = calendar.date(byAdding: .day, value: -14, to: starts.min() ?? now) ?? now
         let upper = calendar.date(byAdding: .day, value: 28, to: max(ends.max() ?? now, now)) ?? now
         let start = calendar.dateInterval(of: .weekOfYear, for: lower)?.start ?? lower
@@ -92,8 +92,13 @@ struct TimelineView: View {
         project.items.first { $0.id == selectedID }
     }
 
+    private var programs: [ProgramIncrement] {
+        project.programIncrements.sorted { $0.startDate < $1.startDate }
+    }
+
     private var layout: TimelineLayout {
-        TimelineLayout.make(for: scheduled, scale: scale)
+        let programDates = programs.flatMap { [$0.startDate, $0.endDate] }
+        return TimelineLayout.make(for: scheduled, scale: scale, extraDates: programDates)
     }
 
     private var rowIndex: [UUID: Int] {
@@ -112,7 +117,7 @@ struct TimelineView: View {
             toolbarBar
             Divider()
 
-            if scheduled.isEmpty {
+            if scheduled.isEmpty && programs.isEmpty {
                 ContentUnavailableView(
                     "No scheduled work",
                     systemImage: "calendar.badge.plus",
@@ -122,6 +127,7 @@ struct TimelineView: View {
                 ScrollView([.horizontal, .vertical]) {
                     VStack(alignment: .leading, spacing: 0) {
                         ruler
+                        ForEach(programs) { programBand(for: $0) }
                         chartRows
                     }
                     .padding(.bottom, 24)
@@ -195,6 +201,97 @@ struct TimelineView: View {
         scale == .weeks
             ? date.formatted(.dateTime.day().month(.abbreviated))
             : date.formatted(.dateTime.month(.abbreviated).year())
+    }
+
+    // MARK: - Program increments and sprints
+
+    /// One stretch of a PI: a sprint, the grooming day between sprints, or empty planning time.
+    private struct PlanSegment: Identifiable {
+        enum Kind { case sprint, grooming, planningGap }
+        let id = UUID()
+        let start: Date
+        let end: Date
+        let label: String
+        let kind: Kind
+    }
+
+    private func segments(for program: ProgramIncrement) -> [PlanSegment] {
+        var result: [PlanSegment] = []
+        var cursor = program.startDate
+        var previousSprintEnd: Date?
+        for sprint in program.orderedSprints {
+            if sprint.startDate > cursor {
+                // Between sprints this is backlog grooming. Before the first sprint it is planning time.
+                let kind: PlanSegment.Kind = previousSprintEnd == nil ? .planningGap : .grooming
+                result.append(PlanSegment(start: cursor, end: sprint.startDate, label: kind == .grooming ? "Groom" : "PI planning", kind: kind))
+            }
+            result.append(PlanSegment(start: sprint.startDate, end: sprint.endDate, label: sprint.name, kind: .sprint))
+            cursor = max(cursor, sprint.endDate)
+            previousSprintEnd = sprint.endDate
+        }
+        if cursor < program.endDate {
+            result.append(PlanSegment(start: cursor, end: program.endDate, label: "PI planning", kind: .planningGap))
+        }
+        return result
+    }
+
+    private func programBand(for program: ProgramIncrement) -> some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(program.name)
+                    .font(.callout.bold())
+                Text("\(program.startDate.formatted(date: .abbreviated, time: .omitted)) – \(program.endDate.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: labelWidth, alignment: .leading)
+            .padding(.horizontal, 12)
+
+            ZStack(alignment: .topLeading) {
+                ForEach(segments(for: program)) { segment in
+                    let width = max(2, CGFloat(segment.end.timeIntervalSince(segment.start) / 86_400) * scale.pointsPerDay - 2)
+                    segmentView(segment)
+                        .frame(width: width, height: 34, alignment: .leading)
+                        .offset(x: layout.x(segment.start) + 1, y: 5)
+                }
+            }
+            .frame(width: layout.totalWidth, height: 44, alignment: .topLeading)
+        }
+        .frame(height: 44)
+        .background(Color.appCardBackground.opacity(0.5))
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder
+    private func segmentView(_ segment: PlanSegment) -> some View {
+        switch segment.kind {
+        case .sprint:
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(KyjuePalette.blue.gradient)
+                .overlay(alignment: .leading) {
+                    Text(segment.label)
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                }
+                .help("\(segment.label): \(segment.start.formatted(date: .abbreviated, time: .omitted)) – \(segment.end.formatted(date: .abbreviated, time: .omitted))")
+        case .grooming:
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(KyjuePalette.amber.opacity(0.45))
+                .help("Backlog grooming")
+        case .planningGap:
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .overlay(alignment: .leading) {
+                    Text(segment.label)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                }
+                .help("Empty time kept for PI planning")
+        }
     }
 
     // MARK: - Rows and dependency arrows

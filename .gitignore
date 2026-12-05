@@ -10,3 +10,6 @@ DerivedData/
 # Local tool state
 .remember/
 .claude/settings.local.json
+
+# Local-only project rules (never commit)
+CLAUDE.md

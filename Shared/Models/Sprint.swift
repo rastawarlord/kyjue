@@ -23,6 +23,7 @@ final class Sprint {
     var endDate: Date
     var state: SprintState
     var project: Project?
+    var program: ProgramIncrement?
 
     @Relationship(deleteRule: .nullify, inverse: \WorkItem.sprint)
     var items: [WorkItem] = []
