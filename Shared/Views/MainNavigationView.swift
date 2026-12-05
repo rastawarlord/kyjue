@@ -177,6 +177,7 @@ struct MainNavigationView: View {
                 sidebarHeader
                 sidebarList
             }
+            .background(Appearance.background.ignoresSafeArea())
             .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
         } detail: {
             NavigationStack {

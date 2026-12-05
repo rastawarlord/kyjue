@@ -9,7 +9,7 @@ enum PreviewSampleData {
         guard count == 0 else { return }
 
         let project = Project(
-            name: "Kyjue iOS",
+            name: "Kyjue Mac",
             key: "KJU",
             category: "Software",
             lead: "You",

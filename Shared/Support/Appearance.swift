@@ -303,12 +303,17 @@ final class AppearanceStore {
 
 extension View {
     /// Applies the chosen mode to a window: its color scheme, accent, text color, and page background.
+    /// Lists, forms, and scroll views inside the window draw no gray panel of their own,
+    /// so every menu sits on the same page background as the Backlog.
     @MainActor func themed() -> some View {
         self
             .preferredColorScheme(Appearance.colorScheme)
             .tint(Appearance.accent)
             .foregroundStyle(Appearance.text)
+            .scrollContentBackground(.hidden)
             .background(Appearance.background.ignoresSafeArea())
+            .toolbarBackground(Appearance.background, for: .windowToolbar)
+            .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
     }
 }
 
