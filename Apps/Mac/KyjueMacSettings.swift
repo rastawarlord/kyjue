@@ -87,6 +87,7 @@ struct KyjueMacSettings: View {
             } header: {
                 Text("Home")
             }
+            AboutSettingsSection()
         }
         .formStyle(.grouped)
     }
