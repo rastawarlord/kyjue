@@ -23,3 +23,13 @@ DEST="$OUT/build-$(printf %03d "$N")-$(date +%Y%m%d-%H%M)"
 mkdir -p "$DEST"
 ditto "$APP_DIR" "$DEST/Kyjue.app"
 echo "$DEST/Kyjue.app"
+
+# Keep the newest three builds in the archive. Older builds are deleted.
+mkdir -p "$ARCHIVE"
+for old in "$OUT"/build-*; do
+  [ -e "$old" ] && [ "$old" != "$DEST" ] && mv "$old" "$ARCHIVE/"
+done
+mapfile -t ARCHIVED < <(ls -d "$ARCHIVE"/build-* 2>/dev/null | sort -t- -k2 -n)
+for (( i=0; i < ${#ARCHIVED[@]} - 3; i++ )); do
+  rm -rf "${ARCHIVED[$i]}"
+done

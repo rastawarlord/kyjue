@@ -406,6 +406,14 @@ struct KanbanBoardView: View {
                     }
                 }
             }
+            if cards.isEmpty && columnCount == 0 && lane.id == lanes.first?.id {
+                Text("Nothing in \(status.description) yet")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+            }
         }
         .frame(width: columnWidth - 16, alignment: .top)
         .frame(minHeight: 96, alignment: .top)
