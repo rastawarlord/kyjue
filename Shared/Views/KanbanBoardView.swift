@@ -142,6 +142,7 @@ struct KanbanBoardView: View {
                             .padding(.top, 60)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.bottom, 24)
             }
             .background(Color.appGroupedBackground)
@@ -238,10 +239,6 @@ struct KanbanBoardView: View {
                     .font(Appearance.base(.caption).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Complete Sprint") {
-                    SprintService.complete(sprint, context: modelContext)
-                }
-                .controlSize(.small)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
@@ -269,6 +266,12 @@ struct KanbanBoardView: View {
             filterChip("Only my items", isOn: $onlyMine)
             filterChip("Recently updated", isOn: $recentOnly)
             Spacer()
+            if let sprint = SprintService.activeSprint(in: project) {
+                Button("Complete Sprint") {
+                    SprintService.complete(sprint, context: modelContext)
+                }
+                .controlSize(.small)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
@@ -293,10 +296,8 @@ struct KanbanBoardView: View {
 
     private var columnHeaderRow: some View {
         HStack(spacing: 0) {
-            Text("Swimlane")
-                .font(Appearance.base(.caption).bold())
-                .foregroundStyle(.secondary)
-                .frame(width: laneTitleWidth, alignment: .leading)
+            Color.clear
+                .frame(width: laneTitleWidth)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             ForEach(columns) { status in

@@ -171,6 +171,27 @@ final class AppearanceStore {
     /// Multiplier on every text size. 1.0 is the standard size.
     var sizeScale: Double { didSet { save() } }
     private var palettes: [AppearanceMode: ThemePalette] { didSet { save() } }
+    /// Sizes the user changed, by role. A role missing from here uses its default size.
+    private(set) var roleSizes: [FontRole: Double] { didSet { save() } }
+
+    func size(for role: FontRole) -> Double { roleSizes[role] ?? role.defaultSize }
+
+    func setSize(_ role: FontRole, to points: Double) {
+        roleSizes[role] = min(max(points, role.range.lowerBound), role.range.upperBound)
+    }
+
+    func resetSize(for role: FontRole) {
+        roleSizes[role] = nil
+    }
+
+    private static func decodeRoleSizes(_ raw: [String: Double]?) -> [FontRole: Double] {
+        var result: [FontRole: Double] = [:]
+        for (key, value) in raw ?? [:] {
+            guard let role = FontRole(rawValue: key) else { continue }
+            result[role] = min(max(value, role.range.lowerBound), role.range.upperBound)
+        }
+        return result
+    }
 
     private struct Saved: Codable {
         var mode: AppearanceMode
@@ -178,6 +199,7 @@ final class AppearanceStore {
         var sizeScale: Double
         var palettes: [String: ThemePalette]
         var startsInDarkMode: Bool?
+        var roleSizes: [String: Double]?
     }
 
     private init() {
@@ -188,6 +210,7 @@ final class AppearanceStore {
             mode = darkStart ? .dark : saved.mode
             fontFamily = saved.fontFamily
             sizeScale = min(max(saved.sizeScale, 0.8), 1.4)
+            roleSizes = Self.decodeRoleSizes(saved.roleSizes)
             var loaded = Self.defaultPalettes
             for (key, palette) in saved.palettes {
                 if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
@@ -198,6 +221,7 @@ final class AppearanceStore {
             mode = .dark
             fontFamily = .system
             sizeScale = 1.0
+            roleSizes = [:]
             palettes = Self.defaultPalettes
         }
     }
@@ -211,6 +235,7 @@ final class AppearanceStore {
         mode = darkStart ? .dark : (saved?.mode ?? .dark)
         fontFamily = saved?.fontFamily ?? .system
         sizeScale = min(max(saved?.sizeScale ?? 1.0, 0.8), 1.4)
+        roleSizes = Self.decodeRoleSizes(saved?.roleSizes)
         var loaded = Self.defaultPalettes
         for (key, palette) in saved?.palettes ?? [:] {
             if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
@@ -236,6 +261,7 @@ final class AppearanceStore {
         mode = .light
         fontFamily = .system
         sizeScale = 1.0
+        roleSizes = [:]
         palettes = Self.defaultPalettes
     }
 
@@ -245,7 +271,8 @@ final class AppearanceStore {
             fontFamily: fontFamily,
             sizeScale: sizeScale,
             palettes: Dictionary(uniqueKeysWithValues: palettes.map { ($0.key.rawValue, $0.value) }),
-            startsInDarkMode: startsInDarkMode
+            startsInDarkMode: startsInDarkMode,
+            roleSizes: Dictionary(uniqueKeysWithValues: roleSizes.map { ($0.key.rawValue, $0.value) })
         )
         do {
             UserDefaults.standard.set(try JSONEncoder().encode(saved), forKey: Self.defaultsKey)
@@ -282,20 +309,57 @@ enum Appearance {
     /// Light mode asks for the light system appearance; the other two use dark controls.
     static var colorScheme: ColorScheme { store.mode == .light ? .light : .dark }
 
-    /// Standard point size for each text style, before the size factor.
-    private static let basePointSizes: [Font.TextStyle: CGFloat] = [
-        .largeTitle: 26, .title: 22, .title2: 17, .title3: 15, .headline: 13, .body: 13,
-        .callout: 12, .subheadline: 11, .footnote: 10, .caption: 10, .caption2: 10
-    ]
 
     /// A text style at the chosen size, shape, and weight.
     static func base(_ style: Font.TextStyle) -> Font {
-        let size = (basePointSizes[style] ?? 13) * CGFloat(store.sizeScale)
-        return .system(size: size, design: store.fontFamily.design)
+        let size = store.size(for: FontRole.forStyle(style)) * store.sizeScale
+        return .system(size: CGFloat(size), design: store.fontFamily.design)
     }
 
     /// A fixed point size, scaled by the size factor.
     static func system(size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil) -> Font {
         .system(size: size * CGFloat(store.sizeScale), weight: weight, design: design ?? store.fontFamily.design)
+    }
+}
+
+/// The text roles every page uses. Each role has one default size, and the user can change it in Settings → Appearance.
+/// Changing a role changes that element on every page.
+enum FontRole: String, CaseIterable, Identifiable {
+    case title, heading, body, caption, small
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .title: "Page titles"
+        case .heading: "Section headings"
+        case .body: "Body text and cards"
+        case .caption: "Labels and captions"
+        case .small: "Small notes"
+        }
+    }
+
+    var defaultSize: Double {
+        switch self {
+        case .title: 26
+        case .heading: 17
+        case .body: 14
+        case .caption: 12
+        case .small: 11
+        }
+    }
+
+    /// The smallest and largest size a user can choose, in points.
+    var range: ClosedRange<Double> { 9...40 }
+
+    /// Maps a system text style to its role, so existing call sites keep working.
+    static func forStyle(_ style: Font.TextStyle) -> FontRole {
+        switch style {
+        case .largeTitle, .title: .title
+        case .title2, .title3, .headline: .heading
+        case .body, .callout, .subheadline: .body
+        case .caption: .caption
+        default: .small
+        }
     }
 }

@@ -8,6 +8,28 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
+                ForEach(FontRole.allCases) { role in
+                    LabeledContent(role.label) {
+                        HStack {
+                            Slider(value: roleBinding(role), in: role.range, step: 1)
+                                .frame(width: 180)
+                            Text("\(Int(store.size(for: role))) pt")
+                                .monospacedDigit()
+                                .frame(width: 48, alignment: .trailing)
+                            Button("Default") { store.resetSize(for: role) }
+                                .buttonStyle(.link)
+                                .disabled(store.roleSizes[role] == nil)
+                        }
+                    }
+                }
+                Text("Each page element starts at its default size. A change here applies on every page.")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Text sizes")
+            }
+
+            Section {
                 Toggle("Start in dark mode", isOn: $store.startsInDarkMode)
             } header: {
                 Text("Startup")
@@ -153,4 +175,13 @@ enum HomeTitleStyle {
         min(max(value, sizeRange.lowerBound), sizeRange.upperBound)
     }
 
+}
+
+extension AppearanceSettingsView {
+    private func roleBinding(_ role: FontRole) -> Binding<Double> {
+        Binding(
+            get: { store.size(for: role) },
+            set: { store.setSize(role, to: $0.rounded()) }
+        )
+    }
 }

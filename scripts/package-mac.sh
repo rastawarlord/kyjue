@@ -29,7 +29,10 @@ mkdir -p "$ARCHIVE"
 for old in "$OUT"/build-*; do
   [ -e "$old" ] && [ "$old" != "$DEST" ] && mv "$old" "$ARCHIVE/"
 done
-mapfile -t ARCHIVED < <(ls -d "$ARCHIVE"/build-* 2>/dev/null | sort -t- -k2 -n)
-for (( i=0; i < ${#ARCHIVED[@]} - 3; i++ )); do
-  rm -rf "${ARCHIVED[$i]}"
-done
+# macOS bash is version 3, so read the list with a loop instead of mapfile.
+COUNT=$(ls -d "$ARCHIVE"/build-* 2>/dev/null | wc -l | tr -d ' ')
+if [ "$COUNT" -gt 3 ]; then
+  ls -d "$ARCHIVE"/build-* | sort -t- -k2 -n | head -n $((COUNT - 3)) | while IFS= read -r stale; do
+    rm -rf "$stale"
+  done
+fi
