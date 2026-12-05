@@ -202,6 +202,22 @@ final class AppearanceStore {
         }
     }
 
+    /// Re-reads the saved choices, for example after a restore from backup.
+    func reloadFromDefaults() {
+        let saved = (UserDefaults.standard.data(forKey: Self.defaultsKey))
+            .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+        let darkStart = saved?.startsInDarkMode ?? true
+        startsInDarkMode = darkStart
+        mode = darkStart ? .dark : (saved?.mode ?? .dark)
+        fontFamily = saved?.fontFamily ?? .system
+        sizeScale = min(max(saved?.sizeScale ?? 1.0, 0.8), 1.4)
+        var loaded = Self.defaultPalettes
+        for (key, palette) in saved?.palettes ?? [:] {
+            if let mode = AppearanceMode(rawValue: key) { loaded[mode] = palette }
+        }
+        palettes = loaded
+    }
+
     func palette(for mode: AppearanceMode) -> ThemePalette {
         palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.defaultPalettes[.light]!
     }

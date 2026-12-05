@@ -18,6 +18,8 @@ struct AdminPanelView: View {
     @State private var confirmingDelete = false
     @State private var options = BackupOptions()
     @State private var pendingRestore: URL?
+    @State private var pendingKeepNames = true
+    @State private var restoreSettings = true
 
     var body: some View {
         Form {
@@ -50,14 +52,14 @@ struct AdminPanelView: View {
         } message: {
             Text("This removes \(project?.name ?? "the project") and all its work items, sprints, and program increments. This cannot be undone. Take a backup first.")
         }
-        .alert("Restore as a copy?", isPresented: Binding(
+        .alert(pendingKeepNames ? "Restore this backup?" : "Restore as copies?", isPresented: Binding(
             get: { pendingRestore != nil },
             set: { if !$0 { pendingRestore = nil } }
         )) {
-            Button("Restore Copy") { restorePending() }
+            Button(pendingKeepNames ? "Restore" : "Restore as Copies") { restorePending() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This adds the projects from \(pendingRestore?.lastPathComponent ?? "this backup") as new projects named “(restored)”. Existing projects are not changed.")
+            Text(restoreMessage)
         }
     }
 
@@ -93,6 +95,7 @@ struct AdminPanelView: View {
             .disabled(project == nil)
             Toggle("Comments", isOn: $options.includeComments)
             Toggle("Activity history", isOn: $options.includeHistory)
+            Toggle("App settings", isOn: $options.includeSettings)
             Stepper("Keep the newest \(options.keepLatest) backups", value: $options.keepLatest, in: 1...50)
         } header: {
             Text("Backup options")
@@ -107,7 +110,7 @@ struct AdminPanelView: View {
     private var backupsSection: some View {
         Section {
             Button("Create Backup", systemImage: "externaldrive.badge.plus") {
-                run("Backup") { try AdminService.makeBackup(context: modelContext, selected: project, options: options) }
+                run("Backup") { try BackupService.makeBackup(context: modelContext, selected: project, options: options) }
             }
             if backups.isEmpty {
                 Text("No backups yet.").foregroundStyle(.secondary)
@@ -131,18 +134,20 @@ struct AdminPanelView: View {
             if backups.isEmpty {
                 Text("Create a backup first.").foregroundStyle(.secondary)
             } else {
+                Toggle("Restore app settings too", isOn: $restoreSettings)
                 ForEach(backups.prefix(10), id: \.self) { url in
                     HStack {
                         Text(url.lastPathComponent).font(Appearance.base(.callout))
                         Spacer()
-                        Button("Restore as Copy") { pendingRestore = url }
+                        Button("Restore as Copies") { ask(url, keepNames: false) }
+                        Button("Restore") { ask(url, keepNames: true) }
                     }
                 }
             }
         } header: {
             Text("Restore")
         } footer: {
-            Text("Restoring never overwrites. Each project in the backup is added again as a new copy.")
+            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Nothing that already exists is changed or deleted. Accounts are not restored, because passwords are never in a backup.")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -224,12 +229,27 @@ struct AdminPanelView: View {
         refresh()
     }
 
+    private func ask(_ url: URL, keepNames: Bool) {
+        pendingKeepNames = keepNames
+        pendingRestore = url
+    }
+
+    private var restoreMessage: String {
+        let file = pendingRestore?.lastPathComponent ?? "this backup"
+        let naming = pendingKeepNames
+            ? "Projects keep their names when those keys are free here; otherwise they are added as “(restored)” copies."
+            : "Every project is added as a “(restored)” copy."
+        let settings = restoreSettings ? "App settings in the backup will be written back." : "App settings will not change."
+        return "\(file) will be added to this Mac. \(naming) \(settings) Nothing that already exists is changed or deleted."
+    }
+
     private func restorePending() {
         guard let url = pendingRestore else { return }
         pendingRestore = nil
         do {
-            let names = try AdminService.restoreAsCopy(from: url, context: modelContext)
-            message = names.isEmpty ? "The backup had no projects." : "Restored as copies: \(names.joined(separator: ", "))."
+            let options = RestoreOptions(keepOriginalNames: pendingKeepNames, restoreSettings: restoreSettings)
+            let report = try BackupService.restore(from: url, options: options, context: modelContext)
+            message = report.summary
         } catch {
             message = "Restore failed: \(error.localizedDescription)"
         }
@@ -256,7 +276,7 @@ struct AdminPanelView: View {
     }
 
     private func refresh() {
-        backups = AdminService.files(in: .backups).filter { $0.lastPathComponent.hasPrefix("kyjue-backup-") }
+        backups = BackupService.backupFiles()
         crashReports = AdminService.systemCrashReports()
     }
 }
