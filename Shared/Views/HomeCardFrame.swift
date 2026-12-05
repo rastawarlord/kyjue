@@ -11,6 +11,19 @@ enum HomeScale {
     }
 }
 
+extension HomeCardID {
+    /// The menu page a double-click on this card opens.
+    var section: AppSection {
+        switch self {
+        case .status: .board
+        case .flow: .workItems
+        case .types: .workItems
+        case .activity: .board
+        case .epics: .timeline
+        }
+    }
+}
+
 /// What the user chose from a card's menu or dropped onto it.
 enum HomeCardAction {
     case moveUp, moveDown, moveToNewRow, delete
@@ -25,6 +38,8 @@ struct HomeCardFrame<Content: View>: View {
     var titleColor: Color = .primary
     var centerTitle = false
     let onAction: (HomeCardAction) -> Void
+    /// Opens the menu page this card is about. Runs on double-click.
+    let onOpen: () -> Void
     @ViewBuilder let content: Content
 
     @State private var isDropTargeted = false
@@ -35,6 +50,7 @@ struct HomeCardFrame<Content: View>: View {
         titleColor: Color = .primary,
         centerTitle: Bool = false,
         onAction: @escaping (HomeCardAction) -> Void,
+        onOpen: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
         self.id = id
@@ -42,6 +58,7 @@ struct HomeCardFrame<Content: View>: View {
         self.titleColor = titleColor
         self.centerTitle = centerTitle
         self.onAction = onAction
+        self.onOpen = onOpen
         self.content = content()
     }
 
@@ -54,6 +71,9 @@ struct HomeCardFrame<Content: View>: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color.appCardBackground))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .onTapGesture(count: 2) { onOpen() }
+        .help("Double-click to open \(id.section.title)")
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 14).stroke(Color.accentColor, lineWidth: 2)

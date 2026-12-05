@@ -10,9 +10,27 @@ struct WorkItemListView: View {
     @State private var priorityFilter: WorkItemPriority?
     @State private var statusFilter: WorkItemStatus?
     @State private var createType: WorkItemType?
+    @State private var sort: BacklogSort = .id
 
     private var sortedItems: [WorkItem] {
-        project.items.sorted { $0.numericId < $1.numericId }
+        switch sort {
+        case .id:
+            project.items.sorted { $0.numericId < $1.numericId }
+        case .priority:
+            project.items.sorted {
+                let a = WorkItemPriority.allCases.firstIndex(of: $0.priority) ?? 0
+                let b = WorkItemPriority.allCases.firstIndex(of: $1.priority) ?? 0
+                return a == b ? $0.numericId < $1.numericId : a < b
+            }
+        case .type:
+            project.items.sorted {
+                let a = WorkItemType.allCases.firstIndex(of: $0.type) ?? 0
+                let b = WorkItemType.allCases.firstIndex(of: $1.type) ?? 0
+                return a == b ? $0.numericId < $1.numericId : a < b
+            }
+        case .newest:
+            project.items.sorted { $0.createdAt > $1.createdAt }
+        }
     }
 
     private var filteredItems: [WorkItem] {
@@ -53,6 +71,18 @@ struct WorkItemListView: View {
                     } label: {
                         WorkItemRow(item: item)
                     }
+                    .contextMenu {
+                        if let active = SprintService.activeSprint(in: project), item.sprint?.id != active.id {
+                            Button("Add to \(active.name)") {
+                                SprintService.assign(item, to: active, context: modelContext)
+                            }
+                        }
+                        if item.sprint != nil {
+                            Button("Remove from Sprint") {
+                                SprintService.assign(item, to: nil, context: modelContext)
+                            }
+                        }
+                    }
                 }
                 .onDelete(perform: delete)
             }
@@ -60,6 +90,13 @@ struct WorkItemListView: View {
         .groupedListStyle()
         .searchable(text: $searchText, prompt: "Search key, summary, or labels")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Picker("Sort", selection: $sort) {
+                    ForEach(BacklogSort.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .help("Sort the backlog")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(WorkItemType.allCases) { type in
@@ -143,6 +180,22 @@ struct WorkItemListView: View {
     private func delete(at offsets: IndexSet) {
         for index in offsets {
             modelContext.delete(filteredItems[index])
+        }
+    }
+}
+
+/// How the Backlog orders its items. ID is the default.
+enum BacklogSort: String, CaseIterable, Identifiable {
+    case id, priority, type, newest
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .id: "Sort by ID"
+        case .priority: "Sort by Priority"
+        case .type: "Sort by Type"
+        case .newest: "Newest First"
         }
     }
 }

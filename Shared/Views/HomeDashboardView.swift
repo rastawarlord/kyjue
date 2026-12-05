@@ -275,7 +275,8 @@ struct HomeDashboardView: View {
             titleSize: CGFloat(cardTitleSize) * scale,
             titleColor: .primary,
             centerTitle: isActivity,
-            onAction: { apply($0, to: id) }
+            onAction: { apply($0, to: id) },
+            onOpen: { NotificationCenter.default.post(name: .kyjueShowSection, object: id.section) }
         ) {
             switch id {
             case .status: statusChart
