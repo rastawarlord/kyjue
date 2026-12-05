@@ -80,6 +80,12 @@ final class WorkItem {
     @Relationship(deleteRule: .cascade, inverse: \WorkItemLink.target)
     var incomingLinks: [WorkItemLink] = []
 
+    /// Time logged against this item, in seconds. Kept in step with `workLogs` by WorkLogService.
+    var loggedSeconds: Int = 0
+
+    @Relationship(deleteRule: .cascade, inverse: \WorkLogEntry.item)
+    var workLogs: [WorkLogEntry] = []
+
     init(
         itemKey: String,
         numericId: Int,
@@ -147,6 +153,16 @@ final class WorkItem {
 
     /// Derived from `status`, so the two can never disagree.
     var statusCategory: StatusCategory { status.category }
+
+    /// The hours estimate in seconds. Only Task and Sub-task carry one.
+    var originalEstimateSeconds: Int? {
+        hoursEstimate.map { Int(($0 * 3600).rounded()) }
+    }
+
+    /// Estimate left after logged time, never below zero.
+    var remainingEstimateSeconds: Int? {
+        originalEstimateSeconds.map { max(0, $0 - loggedSeconds) }
+    }
 
     /// Done / total counts across direct children (sub-tasks or child items).
     var childProgress: (done: Int, total: Int) {
