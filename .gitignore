@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Xcode (Kyjue.xcodeproj is regenerated from project.yml with `xcodegen generate`)
+Kyjue.xcodeproj/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Local tool state
+.remember/
+.claude/settings.local.json

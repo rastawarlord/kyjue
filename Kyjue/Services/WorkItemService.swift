@@ -1,0 +1,101 @@
+import Foundation
+import SwiftData
+
+/// Single place where work item mutations happen, so every change is recorded in the activity log.
+@MainActor
+enum WorkItemService {
+    static var currentUser: String {
+        let name = UserDefaults.standard.string(forKey: "kyjue.currentUser")?.trimmed ?? ""
+        return name.isEmpty ? "You" : name
+    }
+
+    @discardableResult
+    static func createItem(
+        in project: Project,
+        type: WorkItemType,
+        summary: String,
+        details: String = "",
+        priority: WorkItemPriority = .medium,
+        assignee: String = "",
+        labels: [String] = [],
+        dueDate: Date? = nil,
+        parent: WorkItem? = nil,
+        context: ModelContext
+    ) -> WorkItem {
+        let allocated = project.allocateItemNumber()
+        let item = WorkItem(
+            itemKey: allocated.itemKey,
+            numericId: allocated.numericId,
+            summary: summary,
+            details: details,
+            type: type,
+            priority: priority,
+            assignee: assignee,
+            reporter: currentUser,
+            creator: currentUser,
+            labels: labels,
+            dueDate: dueDate
+        )
+        context.insert(item)
+        item.project = project
+        item.parent = parent
+        record(field: "Created", from: "", to: item.itemKey, on: item, context: context)
+        return item
+    }
+
+    /// Generic field edit. Does nothing when the value is unchanged; otherwise records an activity entry.
+    static func change<Value: Equatable>(
+        _ item: WorkItem,
+        _ keyPath: ReferenceWritableKeyPath<WorkItem, Value>,
+        to newValue: Value,
+        field: String,
+        context: ModelContext,
+        describe: (Value) -> String = { String(describing: $0) }
+    ) {
+        let oldValue = item[keyPath: keyPath]
+        guard oldValue != newValue else { return }
+        item[keyPath: keyPath] = newValue
+        item.updatedAt = .now
+        record(field: field, from: describe(oldValue), to: describe(newValue), on: item, context: context)
+    }
+
+    /// Status changes also keep resolution in step: Done sets resolution, reopening clears it.
+    static func changeStatus(of item: WorkItem, to newStatus: WorkItemStatus, context: ModelContext) {
+        let oldStatus = item.status
+        guard oldStatus != newStatus else { return }
+        let oldResolution = item.resolution
+
+        item.status = newStatus
+        if newStatus == .done {
+            item.resolution = .done
+            item.resolutionDate = .now
+        } else if oldStatus == .done {
+            item.resolution = .none
+            item.resolutionDate = nil
+        }
+        item.updatedAt = .now
+
+        record(field: "Status", from: oldStatus.description, to: newStatus.description, on: item, context: context)
+        if oldResolution != item.resolution {
+            record(field: "Resolution", from: oldResolution.description, to: item.resolution.description, on: item, context: context)
+        }
+    }
+
+    static func addComment(_ body: String, to item: WorkItem, context: ModelContext) {
+        let text = body.trimmed
+        guard !text.isEmpty else { return }
+        let comment = ItemComment(body: text, author: currentUser)
+        context.insert(comment)
+        comment.item = item
+    }
+
+    static func record(field: String, from oldValue: String, to newValue: String, on item: WorkItem, context: ModelContext) {
+        let entry = ActivityLog(field: field, oldValue: oldValue, newValue: newValue, author: currentUser)
+        context.insert(entry)
+        entry.item = item
+    }
+}
+
+extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}

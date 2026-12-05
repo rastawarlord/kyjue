@@ -1,0 +1,298 @@
+import SwiftUI
+import SwiftData
+
+struct WorkItemDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+    let item: WorkItem
+
+    @State private var isEditingDescription = false
+    @State private var descriptionDraft = ""
+    @State private var newSubtaskTitle = ""
+    @State private var newLabel = ""
+    @State private var newComment = ""
+    @State private var activitySegment: ActivitySegment = .comments
+
+    enum ActivitySegment: String, CaseIterable, Identifiable {
+        case comments = "Comments"
+        case history = "Activity History"
+
+        var id: String { rawValue }
+    }
+
+    private var sortedChildren: [WorkItem] {
+        item.children.sorted { $0.numericId < $1.numericId }
+    }
+
+    private var sortedComments: [ItemComment] {
+        item.comments.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    private var sortedActivity: [ActivityLog] {
+        item.activityLogs.sorted { $0.timestamp > $1.timestamp }
+    }
+
+    /// Two-way binding for pickers and toggles. Every set is recorded in the activity log.
+    private func binding<Value: Equatable & CustomStringConvertible>(
+        _ keyPath: ReferenceWritableKeyPath<WorkItem, Value>,
+        field: String
+    ) -> Binding<Value> {
+        Binding(
+            get: { item[keyPath: keyPath] },
+            set: { newValue in
+                WorkItemService.change(item, keyPath, to: newValue, field: field, context: modelContext)
+            }
+        )
+    }
+
+    var body: some View {
+        Form {
+            Section("Work Item") {
+                HStack {
+                    Label(item.itemKey, systemImage: item.type.symbolName)
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    StatusBadge(status: item.status)
+                }
+                CommittedTextField(title: "Summary", value: item.summary) { newSummary in
+                    WorkItemService.change(item, \.summary, to: newSummary, field: "Summary", context: modelContext)
+                }
+            }
+
+            Section("Details") {
+                Picker("Type", selection: binding(\.type, field: "Type")) {
+                    ForEach(WorkItemType.allCases) { Text($0.description).tag($0) }
+                }
+                Picker("Status", selection: Binding(
+                    get: { item.status },
+                    set: { WorkItemService.changeStatus(of: item, to: $0, context: modelContext) }
+                )) {
+                    ForEach(WorkItemStatus.allCases) { Text($0.description).tag($0) }
+                }
+                Picker("Priority", selection: binding(\.priority, field: "Priority")) {
+                    ForEach(WorkItemPriority.allCases) { Text($0.description).tag($0) }
+                }
+                Picker("Resolution", selection: binding(\.resolution, field: "Resolution")) {
+                    ForEach(WorkItemResolution.allCases) { Text($0.description).tag($0) }
+                }
+                Toggle("Due date", isOn: Binding(
+                    get: { item.dueDate != nil },
+                    set: { enabled in
+                        WorkItemService.change(item, \.dueDate, to: enabled ? .now : nil, field: "Due Date", context: modelContext) { date in
+                            date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "None"
+                        }
+                    }
+                ))
+                if let due = item.dueDate {
+                    DatePicker("Due", selection: Binding(
+                        get: { due },
+                        set: { newDate in
+                            WorkItemService.change(item, \.dueDate, to: newDate, field: "Due Date", context: modelContext) { date in
+                                date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "None"
+                            }
+                        }
+                    ), displayedComponents: .date)
+                }
+                LabeledContent("Created", value: item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Updated", value: item.updatedAt.formatted(date: .abbreviated, time: .shortened))
+            }
+
+            Section("People") {
+                CommittedTextField(title: "Assignee", value: item.assignee) { value in
+                    WorkItemService.change(item, \.assignee, to: value, field: "Assignee", context: modelContext, describe: { $0.isEmpty ? "Unassigned" : $0 })
+                }
+                LabeledContent("Reporter", value: item.reporter.isEmpty ? "—" : item.reporter)
+                LabeledContent("Creator", value: item.creator.isEmpty ? "—" : item.creator)
+            }
+
+            Section("Classification") {
+                CommittedTextField(title: "Environment", value: item.environment, axis: .vertical, allowEmpty: true) { value in
+                    WorkItemService.change(item, \.environment, to: value, field: "Environment", context: modelContext, describe: { $0.isEmpty ? "None" : $0 })
+                }
+                CommittedTextField(title: "Security Level", value: item.securityLevel, allowEmpty: true) { value in
+                    WorkItemService.change(item, \.securityLevel, to: value, field: "Security Level", context: modelContext, describe: { $0.isEmpty ? "None" : $0 })
+                }
+            }
+
+            labelsSection
+            descriptionSection
+            childrenSection
+            activitySection
+        }
+        .navigationTitle(item.itemKey)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Labels
+
+    private var labelsSection: some View {
+        Section("Labels") {
+            if !item.labels.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(item.labels, id: \.self) { label in
+                            HStack(spacing: 4) {
+                                Text(label)
+                                Button {
+                                    removeLabel(label)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                        }
+                    }
+                }
+            }
+            HStack {
+                TextField("Add label", text: $newLabel)
+                    .textInputAutocapitalization(.never)
+                    .onSubmit(addLabel)
+                Button("Add", action: addLabel)
+                    .disabled(newLabel.trimmed.isEmpty)
+            }
+        }
+    }
+
+    private func addLabel() {
+        let label = newLabel.trimmed
+        newLabel = ""
+        guard !label.isEmpty, !item.labels.contains(label) else { return }
+        WorkItemService.change(item, \.labels, to: item.labels + [label], field: "Labels", context: modelContext, describe: { $0.isEmpty ? "None" : $0.joined(separator: ", ") })
+    }
+
+    private func removeLabel(_ label: String) {
+        WorkItemService.change(item, \.labels, to: item.labels.filter { $0 != label }, field: "Labels", context: modelContext, describe: { $0.isEmpty ? "None" : $0.joined(separator: ", ") })
+    }
+
+    // MARK: - Description (Markdown editor + preview)
+
+    private var descriptionSection: some View {
+        Section("Description") {
+            if isEditingDescription {
+                TextEditor(text: $descriptionDraft)
+                    .frame(minHeight: 140)
+                    .font(.body.monospaced())
+                Text("Preview").font(.caption).foregroundStyle(.secondary)
+                MarkdownText(source: descriptionDraft)
+                HStack {
+                    Button("Cancel", role: .cancel) {
+                        isEditingDescription = false
+                    }
+                    Spacer()
+                    Button("Save") {
+                        WorkItemService.change(item, \.details, to: descriptionDraft, field: "Description", context: modelContext, describe: { $0.isEmpty ? "(empty)" : String($0.prefix(80)) })
+                        isEditingDescription = false
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            } else {
+                MarkdownText(source: item.details)
+                Button("Edit") {
+                    descriptionDraft = item.details
+                    isEditingDescription = true
+                }
+            }
+        }
+    }
+
+    // MARK: - Sub-tasks / children
+
+    private var childrenSection: some View {
+        Section {
+            if item.children.isEmpty {
+                Text("No sub-tasks yet.").foregroundStyle(.secondary)
+            } else {
+                ChildProgressBar(done: item.childProgress.done, total: item.childProgress.total)
+                ForEach(sortedChildren) { child in
+                    HStack {
+                        Button {
+                            let next: WorkItemStatus = child.status == .done ? .todo : .done
+                            WorkItemService.changeStatus(of: child, to: next, context: modelContext)
+                        } label: {
+                            Image(systemName: child.status == .done ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(child.status == .done ? .green : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink {
+                            WorkItemDetailView(item: child)
+                        } label: {
+                            WorkItemRow(item: child)
+                        }
+                    }
+                }
+            }
+            HStack {
+                TextField("Add sub-task", text: $newSubtaskTitle)
+                    .onSubmit(addSubtask)
+                Button("Add Sub-task", systemImage: "plus", action: addSubtask)
+                    .labelStyle(.iconOnly)
+                    .disabled(newSubtaskTitle.trimmed.isEmpty)
+            }
+        } header: {
+            Text("Sub-tasks & Child Items")
+        }
+    }
+
+    private func addSubtask() {
+        let title = newSubtaskTitle.trimmed
+        newSubtaskTitle = ""
+        guard !title.isEmpty, let project = item.project else { return }
+        WorkItemService.createItem(in: project, type: .subtask, summary: title, parent: item, context: modelContext)
+    }
+
+    // MARK: - Comments / Activity
+
+    private var activitySection: some View {
+        Section {
+            Picker("View", selection: $activitySegment) {
+                ForEach(ActivitySegment.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            switch activitySegment {
+            case .comments:
+                HStack {
+                    TextField("Add a comment", text: $newComment, axis: .vertical)
+                    Button("Post") {
+                        WorkItemService.addComment(newComment, to: item, context: modelContext)
+                        newComment = ""
+                    }
+                    .disabled(newComment.trimmed.isEmpty)
+                }
+                ForEach(sortedComments) { comment in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(comment.body)
+                        Text("\(comment.author) · \(comment.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            case .history:
+                if sortedActivity.isEmpty {
+                    Text("No changes recorded.").foregroundStyle(.secondary)
+                }
+                ForEach(sortedActivity) { entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(entry.author) changed \(entry.field)")
+                            .font(.subheadline)
+                        Text("\(entry.oldValue.isEmpty ? "—" : entry.oldValue) → \(entry.newValue)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(entry.timestamp.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+        } header: {
+            Text("Activity")
+        }
+    }
+}
