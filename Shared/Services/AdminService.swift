@@ -67,14 +67,15 @@ enum AdminService {
 
     // MARK: - Backup
 
-    static func makeBackup(context: ModelContext, now: Date = .now) throws -> URL {
-        let projects = try context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\.name)]))
+    static func makeBackup(context: ModelContext, selected: Project?, options: BackupOptions, now: Date = .now) throws -> URL {
+        let all = try context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\.name)]))
+        let projects = options.scope == .allProjects ? all : all.filter { $0.id == selected?.id }
         let users = try context.fetch(FetchDescriptor<AppUser>(sortBy: [SortDescriptor(\.username)]))
         let document = BackupDocument(
             format: "kyjue-backup",
             version: 1,
             createdAt: now,
-            projects: projects.map(ProjectBackup.init),
+            projects: projects.map { ProjectBackup($0, options: options) },
             users: users.map(UserBackup.init)
         )
         let encoder = JSONEncoder()
@@ -82,8 +83,133 @@ enum AdminService {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let url = try folderURL(.backups).appending(path: "kyjue-backup-\(stamp(now)).json")
         try encoder.encode(document).write(to: url, options: .atomic)
+        try pruneBackups(keep: options.keepLatest)
         log.info("Backup written: \(url.lastPathComponent, privacy: .public)")
         return url
+    }
+
+    /// Deletes the oldest Kyjue backup files beyond the number to keep. Only files this service made are touched.
+    static func pruneBackups(keep: Int) throws {
+        let backups = files(in: .backups).filter {
+            $0.lastPathComponent.hasPrefix("kyjue-backup-") && $0.pathExtension == "json"
+        }
+        for url in backups.dropFirst(max(keep, 1)) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    // MARK: - Restore as copy
+
+    /// Reads a backup and creates each project in it again, with a "(restored)" name. Nothing existing is changed.
+    /// Program increments are restored; sprints are not linked to them.
+    static func restoreAsCopy(from url: URL, context: ModelContext) throws -> [String] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let document = try decoder.decode(BackupDocument.self, from: Data(contentsOf: url))
+        guard document.format == "kyjue-backup", document.version == 1 else {
+            throw AdminError.unsupportedBackup
+        }
+        var names: [String] = []
+        for backup in document.projects {
+            let project = Project(name: "\(backup.name) (restored)", key: backup.key, category: backup.category, lead: backup.lead, projectDescription: backup.description)
+            project.createdAt = backup.createdAt
+            project.requiresChangeRequestApproval = backup.requiresChangeRequestApproval
+            context.insert(project)
+
+            for sprintBackup in backup.sprints {
+                let sprint = Sprint(name: sprintBackup.name, startDate: sprintBackup.startDate, lengthDays: 14)
+                sprint.goal = sprintBackup.goal
+                sprint.endDate = sprintBackup.endDate
+                sprint.state = SprintState(rawValue: sprintBackup.state) ?? .future
+                sprint.project = project
+                context.insert(sprint)
+            }
+            for programBackup in backup.programIncrements {
+                let program = ProgramIncrement(name: programBackup.name, startDate: programBackup.startDate)
+                program.project = project
+                context.insert(program)
+            }
+
+            var itemsByKey: [String: WorkItem] = [:]
+            var highest = 0
+            for itemBackup in backup.items {
+                let item = WorkItem(
+                    itemKey: itemBackup.itemKey,
+                    numericId: itemBackup.numericId,
+                    summary: itemBackup.summary,
+                    details: itemBackup.details,
+                    type: WorkItemType(rawValue: itemBackup.type) ?? .task,
+                    status: WorkItemStatus(rawValue: itemBackup.status) ?? .todo,
+                    priority: WorkItemPriority(rawValue: itemBackup.priority) ?? .medium,
+                    assignee: itemBackup.assignee,
+                    reporter: itemBackup.reporter,
+                    creator: itemBackup.creator,
+                    labels: itemBackup.labels,
+                    dueDate: itemBackup.dueDate
+                )
+                item.resolution = WorkItemResolution(rawValue: itemBackup.resolution) ?? .none
+                item.createdAt = itemBackup.createdAt
+                item.updatedAt = itemBackup.updatedAt
+                item.targetStart = itemBackup.targetStart
+                item.targetEnd = itemBackup.targetEnd
+                applyTypeFields(itemBackup.typeFields, to: item)
+                item.project = project
+                context.insert(item)
+                itemsByKey[itemBackup.itemKey] = item
+                highest = max(highest, itemBackup.numericId)
+
+                for commentBackup in itemBackup.comments {
+                    let comment = ItemComment(body: commentBackup.body, author: commentBackup.author)
+                    comment.createdAt = commentBackup.createdAt
+                    context.insert(comment)
+                    comment.item = item
+                }
+                for entryBackup in itemBackup.activity {
+                    let entry = ActivityLog(field: entryBackup.field, oldValue: entryBackup.oldValue, newValue: entryBackup.newValue, author: entryBackup.author)
+                    entry.timestamp = entryBackup.timestamp
+                    context.insert(entry)
+                    entry.item = item
+                }
+            }
+            for itemBackup in backup.items {
+                guard let item = itemsByKey[itemBackup.itemKey] else { continue }
+                if let parentKey = itemBackup.parentKey { item.parent = itemsByKey[parentKey] }
+                if let sprintName = itemBackup.sprintName {
+                    item.sprint = project.sprints.first { $0.name == sprintName }
+                }
+            }
+            project.nextItemNumber = max(project.nextItemNumber, highest + 1)
+            names.append(project.name)
+        }
+        try context.save()
+        log.info("Restored \(names.count) project copies")
+        return names
+    }
+
+    private static func applyTypeFields(_ fields: [String: String], to item: WorkItem) {
+        item.goal = fields["goal"] ?? ""
+        item.userStory = fields["userStory"] ?? ""
+        item.acceptanceCriteria = fields["acceptanceCriteria"] ?? ""
+        item.storyPoints = fields["storyPoints"].flatMap { Int($0) }
+        item.hoursEstimate = fields["hoursEstimate"].flatMap { Double($0) }
+        item.stepsToReproduce = fields["stepsToReproduce"] ?? ""
+        item.expectedResult = fields["expectedResult"] ?? ""
+        item.actualResult = fields["actualResult"] ?? ""
+        item.affectedVersion = fields["affectedVersion"] ?? ""
+        item.severity = fields["severity"].flatMap { BugSeverity(rawValue: $0) }
+        item.changeReason = fields["changeReason"] ?? ""
+        item.changeImpact = fields["changeImpact"] ?? ""
+        item.changeRisk = fields["changeRisk"] ?? ""
+        item.rollbackPlan = fields["rollbackPlan"] ?? ""
+        item.approver = fields["approver"] ?? ""
+        item.approvedBy = fields["approvedBy"] ?? ""
+        item.approvedAt = fields["approvedAt"].flatMap { try? Date($0, strategy: .iso8601) }
+        item.plannedDate = fields["plannedDate"].flatMap { try? Date($0, strategy: .iso8601) }
+        item.schedule = fields["schedule"] ?? ""
+        item.inputsOutputs = fields["inputsOutputs"] ?? ""
+        item.runbookLink = fields["runbookLink"] ?? ""
+        item.environment = fields["environment"] ?? ""
+        item.securityLevel = fields["securityLevel"] ?? ""
     }
 
     // MARK: - CSV dump
@@ -150,6 +276,26 @@ enum AdminService {
             .sorted { modified($0) > modified($1) }
     }
 
+    /// A GitHub "new issue" link with the app version filled in. It opens in the browser and nothing is posted until you submit.
+    static func crashIssueURL(bundleName: String?) -> URL? {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+        let os = ProcessInfo.processInfo.operatingSystemVersionString
+        let body = """
+        Crash report from Kyjue \(version) (build \(build)) on \(os).
+
+        Describe what you were doing when it crashed:
+
+        Attach the reviewed crash bundle folder\(bundleName.map { " (\($0))" } ?? "") from ~/Documents/kyjue-admin/crash-reports. Paths in it are redacted.
+        """
+        var components = URLComponents(string: "https://github.com/rastawarlord/kyjue/issues/new")
+        components?.queryItems = [
+            URLQueryItem(name: "title", value: "Crash report: Kyjue \(version) (\(build))"),
+            URLQueryItem(name: "body", value: body)
+        ]
+        return components?.url
+    }
+
     /// Copies crash files into a new bundle with the home folder path replaced by "~", plus a summary.
     /// Nothing is sent anywhere.
     static func makeCrashBundle(now: Date = .now) throws -> URL {
@@ -189,6 +335,35 @@ enum AdminService {
 
 // MARK: - Backup format
 
+/// What a backup includes and how many to keep.
+struct BackupOptions: Sendable {
+    enum Scope: String, CaseIterable, Identifiable, Sendable {
+        case allProjects, selectedProject
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .allProjects: "All projects"
+            case .selectedProject: "Selected project only"
+            }
+        }
+    }
+
+    var scope: Scope = .allProjects
+    var includeComments = true
+    var includeHistory = true
+    var keepLatest = 10
+}
+
+enum AdminError: LocalizedError {
+    case unsupportedBackup
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedBackup: "This file is not a Kyjue backup this version can read."
+        }
+    }
+}
+
 struct BackupDocument: Codable {
     let format: String
     let version: Int
@@ -210,7 +385,7 @@ struct ProjectBackup: Codable {
     let programIncrements: [ProgramBackup]
     let items: [ItemBackup]
 
-    init(_ project: Project) {
+    init(_ project: Project, options: BackupOptions) {
         id = project.id
         name = project.name
         key = project.key
@@ -221,7 +396,9 @@ struct ProjectBackup: Codable {
         requiresChangeRequestApproval = project.requiresChangeRequestApproval
         sprints = project.sprints.map(SprintBackup.init)
         programIncrements = project.programIncrements.map(ProgramBackup.init)
-        items = project.items.sorted { $0.numericId < $1.numericId }.map(ItemBackup.init)
+        items = project.items.sorted { $0.numericId < $1.numericId }.map {
+            ItemBackup($0, includeComments: options.includeComments, includeHistory: options.includeHistory)
+        }
     }
 }
 
@@ -283,7 +460,7 @@ struct ItemBackup: Codable {
     let comments: [CommentBackup]
     let activity: [ActivityBackup]
 
-    init(_ item: WorkItem) {
+    init(_ item: WorkItem, includeComments: Bool = true, includeHistory: Bool = true) {
         id = item.id
         itemKey = item.itemKey
         numericId = item.numericId
@@ -305,8 +482,8 @@ struct ItemBackup: Codable {
         parentKey = item.parent?.itemKey
         sprintName = item.sprint?.name
         typeFields = ItemBackup.typeFields(of: item)
-        comments = item.comments.sorted { $0.createdAt < $1.createdAt }.map(CommentBackup.init)
-        activity = item.activityLogs.sorted { $0.timestamp < $1.timestamp }.map(ActivityBackup.init)
+        comments = includeComments ? item.comments.sorted { $0.createdAt < $1.createdAt }.map(CommentBackup.init) : []
+        activity = includeHistory ? item.activityLogs.sorted { $0.timestamp < $1.timestamp }.map(ActivityBackup.init) : []
     }
 
     static func typeFields(of item: WorkItem) -> [String: String] {

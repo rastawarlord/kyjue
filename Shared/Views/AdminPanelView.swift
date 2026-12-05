@@ -14,7 +14,10 @@ struct AdminPanelView: View {
     @State private var message: String?
     @State private var backups: [URL] = []
     @State private var crashReports: [URL] = []
+    @State private var lastCrashBundle: URL?
     @State private var confirmingDelete = false
+    @State private var options = BackupOptions()
+    @State private var pendingRestore: URL?
 
     var body: some View {
         Form {
@@ -25,7 +28,9 @@ struct AdminPanelView: View {
                     Text("Create a project to make project changes.").foregroundStyle(.secondary)
                 }
             }
+            backupOptionsSection
             backupsSection
+            restoreSection
             dumpsSection
             crashSection
             if let message {
@@ -44,6 +49,15 @@ struct AdminPanelView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes \(project?.name ?? "the project") and all its work items, sprints, and program increments. This cannot be undone. Take a backup first.")
+        }
+        .alert("Restore as a copy?", isPresented: Binding(
+            get: { pendingRestore != nil },
+            set: { if !$0 { pendingRestore = nil } }
+        )) {
+            Button("Restore Copy") { restorePending() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This adds the projects from \(pendingRestore?.lastPathComponent ?? "this backup") as new projects named “(restored)”. Existing projects are not changed.")
         }
     }
 
@@ -69,12 +83,31 @@ struct AdminPanelView: View {
         }
     }
 
+    // MARK: - Backup options
+
+    private var backupOptionsSection: some View {
+        Section {
+            Picker("Include", selection: $options.scope) {
+                ForEach(BackupOptions.Scope.allCases) { Text($0.title).tag($0) }
+            }
+            .disabled(project == nil)
+            Toggle("Comments", isOn: $options.includeComments)
+            Toggle("Activity history", isOn: $options.includeHistory)
+            Stepper("Keep the newest \(options.keepLatest) backups", value: $options.keepLatest, in: 1...50)
+        } header: {
+            Text("Backup options")
+        } footer: {
+            Text("Older backups beyond the number kept are deleted after each new backup. Only files named kyjue-backup-…json are touched.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     // MARK: - Backups
 
     private var backupsSection: some View {
         Section {
             Button("Create Backup", systemImage: "externaldrive.badge.plus") {
-                run("Backup") { try AdminService.makeBackup(context: modelContext) }
+                run("Backup") { try AdminService.makeBackup(context: modelContext, selected: project, options: options) }
             }
             if backups.isEmpty {
                 Text("No backups yet.").foregroundStyle(.secondary)
@@ -86,7 +119,31 @@ struct AdminPanelView: View {
         } header: {
             Text("Backups")
         } footer: {
-            Text("A backup holds every project, item, sprint, comment, history entry, and account name and role. It never holds passwords.")
+            Text("A backup holds the chosen projects, items, sprints, and account names and roles. It never holds passwords.")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - Restore
+
+    private var restoreSection: some View {
+        Section {
+            if backups.isEmpty {
+                Text("Create a backup first.").foregroundStyle(.secondary)
+            } else {
+                ForEach(backups.prefix(10), id: \.self) { url in
+                    HStack {
+                        Text(url.lastPathComponent).font(Appearance.base(.callout))
+                        Spacer()
+                        Button("Restore as Copy") { pendingRestore = url }
+                    }
+                }
+            }
+        } header: {
+            Text("Restore")
+        } footer: {
+            Text("Restoring never overwrites. Each project in the backup is added again as a new copy.")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -123,8 +180,22 @@ struct AdminPanelView: View {
     private var crashSection: some View {
         Section {
             Button("Create Crash Report Bundle", systemImage: "exclamationmark.triangle") {
-                run("Crash report bundle") { try AdminService.makeCrashBundle() }
+                run("Crash report bundle") {
+                    let bundle = try AdminService.makeCrashBundle()
+                    lastCrashBundle = bundle
+                    return bundle
+                }
             }
+            #if os(macOS)
+            Button("Open Pre-filled GitHub Issue", systemImage: "globe") {
+                guard let url = AdminService.crashIssueURL(bundleName: lastCrashBundle?.lastPathComponent) else {
+                    message = "Could not build the issue link."
+                    return
+                }
+                NSWorkspace.shared.open(url)
+                message = "Opened a new GitHub issue in your browser. Review it, attach the bundle, and submit it yourself."
+            }
+            #endif
             if crashReports.isEmpty {
                 Text("No Kyjue crash reports found.").foregroundStyle(.secondary)
             } else {
@@ -135,7 +206,8 @@ struct AdminPanelView: View {
         } header: {
             Text("Crash reports")
         } footer: {
-            Text("The bundle copies crash files with your home folder shown as “~”. Nothing is sent to GitHub. Review the bundle before you share it.")
+            Text("The bundle copies crash files with your home folder shown as “~”. Nothing is sent automatically. The GitHub button only opens a draft in your browser.")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -148,6 +220,18 @@ struct AdminPanelView: View {
             message = "\(label) written: \(url.path)"
         } catch {
             message = "\(label) failed: \(error.localizedDescription)"
+        }
+        refresh()
+    }
+
+    private func restorePending() {
+        guard let url = pendingRestore else { return }
+        pendingRestore = nil
+        do {
+            let names = try AdminService.restoreAsCopy(from: url, context: modelContext)
+            message = names.isEmpty ? "The backup had no projects." : "Restored as copies: \(names.joined(separator: ", "))."
+        } catch {
+            message = "Restore failed: \(error.localizedDescription)"
         }
         refresh()
     }
@@ -172,7 +256,7 @@ struct AdminPanelView: View {
     }
 
     private func refresh() {
-        backups = AdminService.files(in: .backups)
+        backups = AdminService.files(in: .backups).filter { $0.lastPathComponent.hasPrefix("kyjue-backup-") }
         crashReports = AdminService.systemCrashReports()
     }
 }
