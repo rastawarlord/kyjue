@@ -11,10 +11,10 @@ cd "$REPO"
 # Stop the build if the admin panel's security rules have been removed from the source.
 python3 "$REPO/scripts/check_admin_security.py" || { echo "Build stopped: admin security check failed."; exit 1; }
 xcodegen generate >/dev/null
-xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac -destination 'generic/platform=macOS' build > "$OUT.build.log" 2>&1 || {
+xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac -destination 'generic/platform=macOS' build > "$OUT.build.log" 2>&1 || {
   echo "Build failed. See $OUT.build.log"; grep -E "error:" "$OUT.build.log" | sort -u | head -20; exit 1; }
 
-APP_DIR=$(xcodebuild -project Kyjue.xcodeproj -scheme KyjueMac -destination 'generic/platform=macOS' -showBuildSettings 2>/dev/null | awk -F' = ' '/ TARGET_BUILD_DIR /{d=$2} /FULL_PRODUCT_NAME /{n=$2} END{print d"/"n}')
+APP_DIR=$(xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac -destination 'generic/platform=macOS' -showBuildSettings 2>/dev/null | awk -F' = ' '/ TARGET_BUILD_DIR /{d=$2} /FULL_PRODUCT_NAME /{n=$2} END{print d"/"n}')
 
 mkdir -p "$OUT"
 ARCHIVE="$HOME/Documents/kyjue-builds-archive"
@@ -23,8 +23,8 @@ LAST=$(find "$OUT" "$ARCHIVE" -maxdepth 1 -name "build-*" 2>/dev/null | sed -E '
 N=$(( 10#${LAST:-0} + 1 ))
 DEST="$OUT/build-$(printf %03d "$N")-$(date +%Y%m%d-%H%M)"
 mkdir -p "$DEST"
-ditto "$APP_DIR" "$DEST/Kyjue.app"
-echo "$DEST/Kyjue.app"
+ditto "$APP_DIR" "$DEST/$(basename "$APP_DIR")"
+echo "$DEST/$(basename "$APP_DIR")"
 
 # Keep the newest three builds in the archive. Older builds are deleted.
 mkdir -p "$ARCHIVE"

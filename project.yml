@@ -17,37 +17,45 @@ settings:
 
 targets:
   # iPhone app
-  KyjuePhone:
+  kyjue-iPhone:
     type: application
     platform: iOS
     deploymentTarget: "18.0"
     sources:
       - path: Shared
-      - path: Apps/Phone
+        excludes:
+          - Services/AdminService.swift
+          - Services/BackupService.swift
+          - Views/AdminPanelView.swift
+      - path: Apps/iPhone
     settings:
       base:
-        PRODUCT_NAME: Kyjue
+        PRODUCT_NAME: kyjue-iPhone
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.phone
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
     dependencies:
-      - target: KyjueWatch
+      - target: kyjue-Watch
         embed: true
         codeSign: true
 
   # iPad app (separate product from the iPhone app)
-  KyjuePad:
+  kyjue-iPad:
     type: application
     platform: iOS
     deploymentTarget: "18.0"
     sources:
       - path: Shared
-      - path: Apps/Pad
+        excludes:
+          - Services/AdminService.swift
+          - Services/BackupService.swift
+          - Views/AdminPanelView.swift
+      - path: Apps/iPad
     settings:
       base:
-        PRODUCT_NAME: Kyjue
+        PRODUCT_NAME: kyjue-iPad
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.pad
         TARGETED_DEVICE_FAMILY: "2"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -55,7 +63,7 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
   # Native macOS app
-  KyjueMac:
+  kyjue-Mac:
     type: application
     platform: macOS
     deploymentTarget: "15.0"
@@ -64,13 +72,13 @@ targets:
       - path: Apps/Mac
     settings:
       base:
-        PRODUCT_NAME: Kyjue
+        PRODUCT_NAME: kyjue-Mac
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.mac
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         ENABLE_HARDENED_RUNTIME: YES
 
   # Apple Watch companion, embedded in the iPhone app
-  KyjueWatch:
+  kyjue-Watch:
     type: application.watchapp2
     platform: watchOS
     deploymentTarget: "11.0"
@@ -81,56 +89,56 @@ targets:
       - path: Apps/Watch
     settings:
       base:
-        PRODUCT_NAME: Kyjue
+        PRODUCT_NAME: kyjue-Watch
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.phone.watchapp
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: NO
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: org.kyjue.phone
         INFOPLIST_KEY_WKApplication: YES
 
-  KyjueMacTests:
+  kyjue-MacTests:
     type: bundle.unit-test
     platform: macOS
     deploymentTarget: "15.0"
     sources:
-      - path: Tests/KyjueMacTests
+      - path: Tests/kyjue-MacTests
     dependencies:
-      - target: KyjueMac
+      - target: kyjue-Mac
     settings:
       base:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Kyjue.app/Contents/MacOS/Kyjue"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
-  KyjueMacUITests:
+  kyjue-MacUITests:
     type: bundle.ui-testing
     platform: macOS
     deploymentTarget: "15.0"
     sources:
-      - path: Tests/KyjueMacUITests
+      - path: Tests/kyjue-MacUITests
     dependencies:
-      - target: KyjueMac
+      - target: kyjue-Mac
     settings:
       base:
-        TEST_TARGET_NAME: KyjueMac
+        TEST_TARGET_NAME: kyjue-Mac
 
 schemes:
-  KyjuePhone:
+  kyjue-iPhone:
     build:
       targets:
-        KyjuePhone: all
-  KyjuePad:
+        kyjue-iPhone: all
+  kyjue-iPad:
     build:
       targets:
-        KyjuePad: all
-  KyjueMac:
+        kyjue-iPad: all
+  kyjue-Mac:
     build:
       targets:
-        KyjueMac: all
+        kyjue-Mac: all
     test:
       targets:
-        - KyjueMacTests
-        - KyjueMacUITests
-  KyjueWatch:
+        - kyjue-MacTests
+        - kyjue-MacUITests
+  kyjue-Watch:
     build:
       targets:
-        KyjueWatch: all
+        kyjue-Watch: all

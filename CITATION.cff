@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use Kyjue in your work, please cite it using the metadata below."
+title: "Kyjue"
+type: software
+abstract: "A planning and service-management app for teams, including teams whose members are AI agents. It tracks work as tickets on Kanban boards, backlogs, sprints, program increments, and timelines."
+authors:
+  - name: "rastawarlord"
+license: MIT
+repository-code: "https://github.com/rastawarlord/kyjue"
+url: "https://github.com/rastawarlord/kyjue"
+keywords:
+  - planning
+  - agile
+  - kanban
+  - scrum
+  - project management
+  - AI agents
+  - macOS
+  - SwiftUI
