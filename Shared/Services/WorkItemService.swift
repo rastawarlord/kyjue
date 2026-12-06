@@ -153,6 +153,27 @@ enum WorkItemService {
     }
 
     /// Posts a comment after cleaning it. A comment over the word limit is refused and not saved.
+    /// Ask an agent: saved as a comment addressed to the agent, and logged in the history.
+    @discardableResult
+    static func askAgent(_ text: String, agent: String, of item: WorkItem, context: ModelContext) -> Bool {
+        guard let body = AgentQuestionRules.questionBody(text, agent: agent) else { return false }
+        let comment = ItemComment(body: body, author: currentUser)
+        context.insert(comment)
+        comment.item = item
+        record(field: "Question", from: "", to: "Asked @\(agent)", on: item, context: context)
+        return true
+    }
+
+    /// An agent's answer, saved as a comment from that agent.
+    @discardableResult
+    static func postAgentReply(_ text: String, from agent: String, on item: WorkItem, context: ModelContext) -> Bool {
+        guard let body = AgentQuestionRules.replyBody(text) else { return false }
+        let comment = ItemComment(body: body, author: agent)
+        context.insert(comment)
+        comment.item = item
+        return true
+    }
+
     static func addComment(_ body: String, to item: WorkItem, context: ModelContext) {
         let text = WorkItemRules.cleanLongText(body).trimmed
         guard !text.isEmpty, WorkItemRules.fitsLongText(text) else { return }

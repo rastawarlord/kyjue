@@ -11,6 +11,7 @@ enum KyjueURLHandler {
 
     enum Outcome: Equatable {
         case checkedIn(item: String)
+        case replied(item: String)
         case assigned(item: String, to: String)
         case accountCreated(username: String)
         case rejected(reason: String)
@@ -25,6 +26,8 @@ enum KyjueURLHandler {
         switch host {
         case "heartbeat":
             outcome = heartbeat(query, context: context)
+        case "reply":
+            outcome = reply(query, context: context)
         #if DEBUG
         case "account":
             outcome = createAgentAccount(query, context: context)
@@ -67,6 +70,24 @@ enum KyjueURLHandler {
             return .rejected(reason: "heartbeat was not saved")
         }
         return .checkedIn(item: key)
+    }
+
+    /// Posts an agent's answer to an item. Same sign-in rule as heartbeat: the agent's own token.
+    private static func reply(_ query: [String: String], context: ModelContext) -> Outcome {
+        guard let agent = query["agent"], let token = query["token"], let key = query["item"], let text = query["text"] else {
+            return .rejected(reason: "reply needs agent, token, item and text")
+        }
+        guard let user = try? AuthService.signIn(username: agent, secret: token, context: context),
+              user.role == .agent else {
+            return .rejected(reason: "agent sign-in failed")
+        }
+        guard let item = findItem(key, context: context) else {
+            return .rejected(reason: "no item \(key)")
+        }
+        guard WorkItemService.postAgentReply(text, from: user.displayName, on: item, context: context) else {
+            return .rejected(reason: "reply was empty")
+        }
+        return .replied(item: key)
     }
 
     #if DEBUG

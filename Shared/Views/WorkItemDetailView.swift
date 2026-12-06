@@ -10,6 +10,9 @@ struct WorkItemDetailView: View {
     @State private var newSubtaskTitle = ""
     @State private var newLabel = ""
     @State private var newComment = ""
+    @State private var askAgentName = ""
+    @State private var question = ""
+    @Query(sort: \AppUser.displayName) private var users: [AppUser]
     @State private var activitySegment: ActivitySegment = .comments
 
     enum ActivitySegment: String, CaseIterable, Identifiable {
@@ -32,6 +35,10 @@ struct WorkItemDetailView: View {
 
     private var sortedChildren: [WorkItem] {
         item.children.sorted { $0.numericId < $1.numericId }
+    }
+
+    private var activeAgentNames: [String] {
+        users.filter { $0.role == .agent && $0.isActive }.map(\.displayName)
     }
 
     private var sortedComments: [ItemComment] {
@@ -312,8 +319,27 @@ struct WorkItemDetailView: View {
                     }
                     .disabled(newComment.trimmed.isEmpty)
                 }
+                if !activeAgentNames.isEmpty {
+                    Picker("Agent", selection: $askAgentName) {
+                        Text("Choose an agent").tag("")
+                        ForEach(activeAgentNames, id: \.self) { Text($0).tag($0) }
+                    }
+                    HStack {
+                        TextField("Ask the agent a question", text: $question, axis: .vertical)
+                            .limitWords($question)
+                        Button("Ask") {
+                            if WorkItemService.askAgent(question, agent: askAgentName, of: item, context: modelContext) {
+                                question = ""
+                            }
+                        }
+                        .disabled(askAgentName.isEmpty || question.trimmed.isEmpty)
+                    }
+                }
                 ForEach(sortedComments) { comment in
                     VStack(alignment: .leading, spacing: 4) {
+                        if AgentQuestionRules.isQuestion(comment) {
+                            Text("Question").font(Appearance.base(.caption2)).foregroundStyle(.secondary)
+                        }
                         Text(comment.body)
                         Text("\(comment.author) · \(comment.createdAt.formatted(date: .abbreviated, time: .shortened))")
                             .font(Appearance.base(.caption))
