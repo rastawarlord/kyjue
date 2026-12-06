@@ -108,12 +108,12 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.5 | Home shows change requests waiting for approval | FAIL | F | Approval queue only in Needs You (NeedsYouView.swift:45-48). |
 | 3.6 | Home shows blocked items | FAIL | F | Blocked appears only as a chart slice (HomeDashboardView.swift:97-99), not as a list. |
 | 3.7 | Home has a clear empty state when there are no projects | PASS | F | ContentUnavailableView "No Projects", MainNavigationView.swift:326-329. |
-| 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | NEEDS YOU | F | Decision pending. Nothing to build yet. |
+| 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | PASS | U | User decided 2026-12-06: Home needs nothing new now. Future changes go to feature requests. |
 | 3.9 | Home text uses the font and size from Settings | PASS | F | Font and size from Appearance (HomeDashboardView.swift:225, 257-259). |
 | 3.10 | Home works in light, dark, and high contrast | WIP | F | Semantic colours used. High-contrast not checked on screen. |
 | 3.11 | Home has tests for its counts | NOT TRIED | F | No Home tests exist (no test references HomeDashboard). |
 | 3.12 | Project title is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:221-225). |
-| 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | NEEDS YOU | F | No "Kyjue iOS" string in code. Stored name is user data; decision pending. |
+| 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | WIP | U | User decided 2026-12-06: the stored project name changes to whatever the user types, with a warning, pros and cons, and undo. Not built yet. |
 | 3.14 | Description is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:233-240). |
 | 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | FAIL | S | Seen 2026-12-06: the pencil next to the subtitle does nothing when clicked. No description editor opens. |
 | 3.16 | Card "Total items" renamed "Total Tickets" | PASS | S | Seen: "Total Tickets". |
@@ -126,11 +126,11 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | FAIL | S | Seen 2026-12-06: Recent Activity title is centred and bold but white, not yellow. |
 | 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | FAIL | S | Seen 2026-12-06: no Recent Activity title size in Appearance. Card title size is in General (see 3.30). |
 | 3.27 | Recent Activity title colour is editable in Settings → Appearance (colour picker, default yellow) | FAIL | S | Seen 2026-12-06: Appearance has colours for Dark (Background, Cards, Pills, Text, Accent) only. No Recent Activity colour. |
-| 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | F | Decision pending. |
+| 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | U | User decided 2026-12-06: Home needs nothing new now. Size and colour editing for other titles is a future feature request. Open question: are the Recent Activity yellow title and its size and colour controls (3.23, 3.26, 3.27, 3.33) also deferred? |
 | 3.29 | Every Home card title uses one size, bold, larger than body text (default 20 pt) | PASS | F | HomeCardFrame.swift:96; HomeTitleStyle.swift:5. |
 | 3.30 | Card title size is editable per account in Settings → General (14 to 36 pt) and saved to the account | PASS | S | Seen 2026-12-06: General > Home > "Card title size" at 20 pt, saved to the account. |
 | 3.31 | Work Items Types and Recent Activity cards share the same top line, minimum height, and padding | PASS | B, S | Top line matches on screen 2026-12-06 after the row was made top-aligned (HomeDashboardView.swift). Min height and padding not measured. Item wording corrected: Epic Progress is full-width below the row, not beside these cards. |
-| 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | NEEDS YOU | F | Current state: Activity centred, others left. All-centred vs all-left is undecided. |
+| 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | PASS | U | User decided 2026-12-06: Home looks good to go as it is. |
 | 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | FAIL | S | Seen 2026-12-06: no Recent Activity colour control anywhere in Appearance. |
 | 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | PASS | S | Seen: Status Overview and Created vs Resolved in row 1; Work Items Types and Recent Activity in row 2; Epic Progress full width below. |
 | 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | PASS | F | Grip and drop in HomeCardFrame.swift:82-94. Layout saved per account. |
@@ -178,7 +178,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 5.8 | Rollover: unfinished work goes to the top of the next sprint | PASS | T | `testClosingASprintRollsUnfinishedWorkIntoTheNextSprintAndKeepsDoneWorkBehind`. |
 | 5.9 | No room in the PI sends unfinished work to the Backlog | PASS | T | `testClosingASprintWithNoRoomLeftInThePIMovesOpenWorkToTheBacklog`. |
 | 5.10 | Filter and sort the Backlog (by type, priority, assignee) | NOT TRIED | | Not built. Decision needed on which filters. |
-| 5.11 | **Decision:** which filters and sort options the Backlog should have | NEEDS YOU | | |
+| 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | B | User decided 2026-12-06: all filters and sensible sorts. Built: filters for type, priority, status, assignee, sprint, epic, label, due date; sorts add title, assignee, due date, recently updated. Build passes, 0 Kyjue warnings. On-screen check next. |
 | 5.12 | Backlog works in light, dark, and high contrast | NOT TRIED | | |
 | 5.13 | Backlog empty state | NOT TRIED | | |
 
@@ -279,19 +279,19 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 11.1 | P1 Agent heartbeat: check-in writes an activity entry with the agent's name | PASS | S | Store showed kyjue-heartbeat entry (2026-12-05 22:54). Commit 22edc48, pushed. |
 | 11.2 | P1 Heartbeat rejects a wrong token and saves nothing | PASS | S | Recorded earlier this session; count stayed at 1. |
 | 11.3 | P1 Agents tab shows the agent and its last report | PASS | S | Screenshot taken earlier this session. |
-| 11.4 | P1 Heartbeat rule tests (silent after 2 hours) | NOT RUN | | `AgentHeartbeatTests.swift` and `HeartbeatReporterTests.swift` written, not run, not committed. |
+| 11.4 | P1 Heartbeat rule tests (silent after 2 hours) | PASS | T | 26 unit tests in 6 suites passed, 0 failed, run 2026-12-06 09:17 (AgentHeartbeatTests, HeartbeatReporterTests and the others listed in 11.16). |
 | 11.5 | P2 Approval queue lists a Change Request waiting for its approver | PASS | S | KJU-1 and KJU-4 shown in Approvals. |
 | 11.6 | P2 Approve records "Approved by You" | PASS | S | KJU-8 approval in store (ZAPPROVEDBY = You). |
 | 11.7 | P2 Reject records "Rejected by You" and returns the item to In Progress | PASS | S | Retest 23:48:49 on KJU-6: store shows "Rejected by You", status In Progress, item left the queue. Earlier KJU-3 tap at 23:33 recorded Approve; that tap was near the Approve edge and was not re-run. |
 | 11.8 | P2 A rejected item cannot be approved afterwards | WIP | B | Guard added in `WorkItemService` and `ApprovalQueueRules`. Not confirmed on screen, because 11.7 blocks the test. |
-| 11.9 | P2 Approval rule tests | NOT RUN | | `ApprovalQueueRulesTests.swift` written, not run, not committed. |
+| 11.9 | P2 Approval rule tests | PASS | T | Covered by ApprovalQueueRulesTests in the 26-test run, 0 failed (2026-12-06 09:17). |
 | 11.10 | P3 Swipe right on a backlog row shows "To Sprint" | PASS | S | Screenshot taken; swipe revealed the button. |
 | 11.11 | P3 "To Sprint" moves the item into the active sprint | PASS | S | KJU-3 listed under Sprint 1 in the store. |
-| 11.12 | P3 Backlog sprint rule tests | NOT RUN | | `BacklogSprintRulesTests.swift` written, not run, not committed. |
+| 11.12 | P3 Backlog sprint rule tests | PASS | T | Covered by BacklogSprintRulesTests in the 26-test run, 0 failed (2026-12-06 09:17). |
 | 11.13 | P4 Ask an agent: pick an agent, ask a question, saved as a comment addressed to it | WIP | B | Built. Owner deferred the phone check to tomorrow afternoon (2026-12-06). The picker did not open on my tap. |
 | 11.14 | P4 Agent reply via kyjue://reply lands as a comment from the agent | PASS | S | KJU-5 comment "Blocked" and "Blocked until KJU-6 is fixed." from kyjue-heartbeat in the store. The earlier timeout errors were reported but one reply was saved. |
 | 11.15 | P4 Reply rejects a wrong token | NOT TRIED | | Same sign-in path as heartbeat, not tested with a wrong token. |
-| 11.16 | P4 Ask and reply rule tests | NOT RUN | | `AgentQuestionRulesTests.swift` written, not run, not committed. |
+| 11.16 | P4 Ask and reply rule tests | PASS | T | Covered by AgentQuestionRulesTests and AcceptanceCriteriaRulesTests in the 26-test run, 0 failed (2026-12-06 09:17). Test files were copied from autosave 6b0596f for the run and removed after; not committed. |
 | 11.17 | Mac build passes with the prototype code | PASS | B | `kyjue-Mac` exit 0. Warning count not re-checked. |
 | 11.19 | Store copies can lag the app by several seconds. Re-read the store before concluding a tap did nothing | PASS | S | A read at 23:48:55 missed a write made at 23:48:49. Earlier "nothing happened" conclusions (KJU-4) may be stale reads. |
 | 11.18 | iPhone build passes with the prototype code | PASS | B | `kyjue-iPhone` exit 0. |
@@ -313,3 +313,12 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 12.9 | Force unwrap in production code | PASS | B, F | Fixed: `Appearance.swift` uses a last-resort palette that matches Light. Re-scan finds 0 force unwraps in Shared/ and Apps/. Mac and iPhone builds exit 0. |
 | 12.10 | `try?` in save paths carry the tech-debt marker | PASS | B, F | Fixed by logging, not by marker: `ProjectRecents.swift` and `KyjueMacSettings.swift` now use do/catch with Logger. Re-scan finds 0 save-path `try?`. Other `try?` uses (25) are not save paths and are unchanged. |
 | 12.11 | Warning audit finished (0.7, 9.3, 12.9, 12.10) | PASS | B, F | Report in this section. |
+
+## 13. Undo and defaults (user requirement, 2026-12-06)
+
+| ID | Item | Status | Evidence | Note |
+|----|------|--------|----------|------|
+| 13.1 | Every change a user makes can be undone | NOT TRIED | | Requirement from the user. Approach to be decided. |
+| 13.2 | Before a permanent change, the user is warned that data or settings cannot be recovered | NOT TRIED | | Requirement from the user. |
+| 13.3 | There is always a way back to the default configuration | NOT TRIED | | Requirement from the user. |
+| 13.4 | Project name can be changed, with a warning that lists pros, cons, and risks, and it can be undone | NOT TRIED | | Feature: 3.13. Admin rename (AdminService.rename) and the Home pencil (3.15, FAIL) exist today. |

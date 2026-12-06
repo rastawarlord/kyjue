@@ -81,9 +81,7 @@ struct WorkItemListView: View {
     private var isPhone: Bool { isPhoneIdiom }
 
     @State private var searchText = ""
-    @State private var typeFilter: WorkItemType?
-    @State private var priorityFilter: WorkItemPriority?
-    @State private var statusFilter: WorkItemStatus?
+    @State private var filter = BacklogFilter()
     @State private var createType: WorkItemType?
     @State private var sort: BacklogSort = .id
 
@@ -105,11 +103,30 @@ struct WorkItemListView: View {
             }
         case .newest:
             project.items.sorted { $0.createdAt > $1.createdAt }
+        case .updated:
+            project.items.sorted { $0.updatedAt > $1.updatedAt }
+        case .title:
+            project.items.sorted { $0.summary.localizedCaseInsensitiveCompare($1.summary) == .orderedAscending }
+        case .assignee:
+            project.items.sorted {
+                let a = $0.assignee.isEmpty ? "\u{FFFF}" : $0.assignee
+                let b = $1.assignee.isEmpty ? "\u{FFFF}" : $1.assignee
+                return a == b ? $0.numericId < $1.numericId : a.localizedCaseInsensitiveCompare(b) == .orderedAscending
+            }
+        case .dueDate:
+            project.items.sorted {
+                switch ($0.dueDate, $1.dueDate) {
+                case let (a?, b?): return a == b ? $0.numericId < $1.numericId : a < b
+                case (_?, nil): return true
+                case (nil, _?): return false
+                case (nil, nil): return $0.numericId < $1.numericId
+                }
+            }
         }
     }
 
     private var filteredItems: [WorkItem] {
-        sortedItems.filter { matchesFilters($0) && matchesSearch($0) }
+        sortedItems.filter { filter.matches($0) && matchesSearch($0) }
     }
 
     /// Filtered items in sections: "No sprint" first, then each sprint in date order.
@@ -131,15 +148,23 @@ struct WorkItemListView: View {
         return result
     }
 
-    private var hasActiveFilters: Bool {
-        typeFilter != nil || priorityFilter != nil || statusFilter != nil
+    private var hasActiveFilters: Bool { filter.isActive }
+
+    /// Choices for the filter menus, built from what is in this project.
+    private var assigneeNames: [String] {
+        Set(project.items.map(\.assignee).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }).sorted()
     }
 
-    private func matchesFilters(_ item: WorkItem) -> Bool {
-        if let typeFilter, item.type != typeFilter { return false }
-        if let priorityFilter, item.priority != priorityFilter { return false }
-        if let statusFilter, item.status != statusFilter { return false }
-        return true
+    private var labelNames: [String] {
+        Set(project.items.flatMap(\.labels)).sorted()
+    }
+
+    private var sprintsByDate: [Sprint] {
+        project.sprints.sorted { $0.startDate < $1.startDate }
+    }
+
+    private var epics: [WorkItem] {
+        project.items.filter { $0.type == .epic }.sorted { $0.numericId < $1.numericId }
     }
 
     private func matchesSearch(_ item: WorkItem) -> Bool {
@@ -261,44 +286,105 @@ struct WorkItemListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Menu {
-                    Picker("Type", selection: $typeFilter) {
+                    Picker("Type", selection: $filter.type) {
                         Text("Any").tag(nil as WorkItemType?)
                         ForEach(WorkItemType.allCases) { Text($0.description).tag(Optional($0)) }
                     }
                 } label: {
-                    pill("Type", value: typeFilter?.description, active: typeFilter != nil)
+                    pill("Type", value: filter.type?.description, active: filter.type != nil)
                 }
 
                 Menu {
-                    Picker("Priority", selection: $priorityFilter) {
+                    Picker("Priority", selection: $filter.priority) {
                         Text("Any").tag(nil as WorkItemPriority?)
                         ForEach(WorkItemPriority.allCases) { Text($0.description).tag(Optional($0)) }
                     }
                 } label: {
-                    pill("Priority", value: priorityFilter?.description, active: priorityFilter != nil)
+                    pill("Priority", value: filter.priority?.description, active: filter.priority != nil)
                 }
 
                 Menu {
-                    Picker("Status", selection: $statusFilter) {
+                    Picker("Status", selection: $filter.status) {
                         Text("Any").tag(nil as WorkItemStatus?)
                         ForEach(WorkItemStatus.allCases) { Text($0.description).tag(Optional($0)) }
                     }
                 } label: {
-                    pill("Status", value: statusFilter?.description, active: statusFilter != nil)
+                    pill("Status", value: filter.status?.description, active: filter.status != nil)
+                }
+
+                Menu {
+                    Picker("Assignee", selection: $filter.assignee) {
+                        Text("Anyone").tag(BacklogChoice<String>.any)
+                        Text("Unassigned").tag(BacklogChoice<String>.none)
+                        ForEach(assigneeNames, id: \.self) { Text($0).tag(BacklogChoice<String>.value($0)) }
+                    }
+                } label: {
+                    pill("Assignee", value: choiceTitle(filter.assignee, none: "Unassigned", value: { $0 }),
+                         active: filter.assignee != .any)
+                }
+
+                Menu {
+                    Picker("Sprint", selection: $filter.sprint) {
+                        Text("Any sprint").tag(BacklogChoice<UUID>.any)
+                        Text("No sprint").tag(BacklogChoice<UUID>.none)
+                        ForEach(sprintsByDate) { Text($0.name).tag(BacklogChoice<UUID>.value($0.id)) }
+                    }
+                } label: {
+                    pill("Sprint", value: choiceTitle(filter.sprint, none: "No sprint") { id in
+                        sprintsByDate.first { $0.id == id }?.name ?? "Sprint"
+                    }, active: filter.sprint != .any)
+                }
+
+                Menu {
+                    Picker("Epic", selection: $filter.epic) {
+                        Text("Any epic").tag(BacklogChoice<UUID>.any)
+                        Text("No epic").tag(BacklogChoice<UUID>.none)
+                        ForEach(epics) { Text("\($0.itemKey) \($0.summary)").tag(BacklogChoice<UUID>.value($0.id)) }
+                    }
+                } label: {
+                    pill("Epic", value: choiceTitle(filter.epic, none: "No epic") { id in
+                        epics.first { $0.id == id }?.itemKey ?? "Epic"
+                    }, active: filter.epic != .any)
+                }
+
+                Menu {
+                    Picker("Label", selection: $filter.label) {
+                        Text("Any label").tag(BacklogChoice<String>.any)
+                        Text("No labels").tag(BacklogChoice<String>.none)
+                        ForEach(labelNames, id: \.self) { Text($0).tag(BacklogChoice<String>.value($0)) }
+                    }
+                } label: {
+                    pill("Label", value: choiceTitle(filter.label, none: "No labels", value: { $0 }),
+                         active: filter.label != .any)
+                }
+
+                Menu {
+                    Picker("Due", selection: $filter.due) {
+                        Text("Any date").tag(nil as BacklogDueWindow?)
+                        ForEach(BacklogDueWindow.allCases) { Text($0.title).tag(Optional($0)) }
+                    }
+                } label: {
+                    pill("Due", value: filter.due?.title, active: filter.due != nil)
                 }
 
                 if hasActiveFilters {
-                    Button("Clear") {
-                        typeFilter = nil
-                        priorityFilter = nil
-                        statusFilter = nil
-                    }
-                    .font(Appearance.base(.subheadline).weight(.semibold))
-                    .buttonStyle(.bordered)
+                    Button("Clear") { filter = BacklogFilter() }
+                        .font(Appearance.base(.subheadline).weight(.semibold))
+                        .buttonStyle(.bordered)
                 }
             }
-            // On the iPhone the three filter buttons sit in the middle of the row.
+            // On the iPhone the filter buttons sit in the middle of the row.
             .frame(maxWidth: isPhone ? .infinity : nil)
+        }
+    }
+
+    /// The text a filter pill shows: its title when nothing is chosen, otherwise the chosen value.
+    private func choiceTitle<Value: Hashable>(_ choice: BacklogChoice<Value>, none: String,
+                                              value: (Value) -> String) -> String? {
+        switch choice {
+        case .any: nil
+        case .none: none
+        case .value(let v): value(v)
         }
     }
 
@@ -323,7 +409,7 @@ struct WorkItemListView: View {
 
 /// How the Backlog orders its items. ID is the default.
 enum BacklogSort: String, CaseIterable, Identifiable {
-    case id, priority, type, newest
+    case id, priority, type, newest, updated, title, assignee, dueDate
 
     var id: String { rawValue }
 
@@ -333,6 +419,10 @@ enum BacklogSort: String, CaseIterable, Identifiable {
         case .priority: "Sort by Priority"
         case .type: "Sort by Type"
         case .newest: "Newest First"
+        case .updated: "Recently Updated"
+        case .title: "Sort by Title (A to Z)"
+        case .assignee: "Sort by Assignee"
+        case .dueDate: "Sort by Due Date"
         }
     }
 }
