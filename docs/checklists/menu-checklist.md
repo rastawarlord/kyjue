@@ -152,7 +152,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 4.3 | Move a card to any other column from its right-click menu | PASS | F | Context menu "Move to". |
 | 4.4 | Moving to Done is refused when required fields are empty, with a message | PASS | T | `testMovingAStoryToDoneIsRefusedUntilAcceptanceCriteriaExist`. |
 | 4.5 | Board width: three styles with examples in Settings → Board | WIP | B | Built. Your on-screen choice still needed. |
-| 4.6 | **Your choice:** you said "Fit". Confirm the saved style is Fit Columns | NEEDS YOU | | Default is Fit. I can record it as the choice. |
+| 4.6 | **Your choice:** you said "Fit". Confirm the saved style is Fit Columns | PASS | U | Confirmed by the user 2026-12-06: "Fit more columns" works as expected. |
 | 4.7 | Swimlanes: group by epic, type, assignee, or priority | NOT TRIED | | Grouping setting exists. Check each mode on screen. |
 | 4.8 | Card shows key, summary, type, priority, assignee | NOT TRIED | | |
 | 4.9 | Drag a card between columns | NOT TRIED | | Drag and drop uses `dropDestination`. Refused Done must also apply here. |
