@@ -267,3 +267,32 @@ These are the items marked NEEDS YOU above, in one place.
 10. The testing reference doc: commit it to git or keep it local only (0.9).
 11. Coverage: exclude preview-only sample data from the 80% count? With it: 78.6%. Without it: about 83%.
 12. Home: is "Kyjue" the stored project name too, or only the title text?
+
+---
+
+## 11. iPhone prototypes (added 2026-12-05)
+
+Evidence key as above. `S` here means seen in the simulator or read from the store copy this session. Tests for prototypes are written but NOT RUN, per your instruction.
+
+| ID | Item | Status | Evidence | Note |
+|---|---|---|---|---|
+| 11.1 | P1 Agent heartbeat: check-in writes an activity entry with the agent's name | PASS | S | Store showed kyjue-heartbeat entry (2026-12-05 22:54). Commit 22edc48, pushed. |
+| 11.2 | P1 Heartbeat rejects a wrong token and saves nothing | PASS | S | Recorded earlier this session; count stayed at 1. |
+| 11.3 | P1 Agents tab shows the agent and its last report | PASS | S | Screenshot taken earlier this session. |
+| 11.4 | P1 Heartbeat rule tests (silent after 2 hours) | NOT RUN | | `AgentHeartbeatTests.swift` and `HeartbeatReporterTests.swift` written, not run, not committed. |
+| 11.5 | P2 Approval queue lists a Change Request waiting for its approver | PASS | S | KJU-1 and KJU-4 shown in Approvals. |
+| 11.6 | P2 Approve records "Approved by You" | PASS | S | KJU-8 approval in store (ZAPPROVEDBY = You). |
+| 11.7 | P2 Reject records "Rejected by You" and returns the item to In Progress | FAIL | S | Before the fix: KJU-4 showed both "Rejected by You" and "Approved by You" (23:11). After the fix (commit 9ce4800): tapping Reject on KJU-3 recorded "Approved by You" at 23:33:13. Cause not found; the tap may have hit Approve. Retest needed. |
+| 11.8 | P2 A rejected item cannot be approved afterwards | WIP | B | Guard added in `WorkItemService` and `ApprovalQueueRules`. Not confirmed on screen, because 11.7 blocks the test. |
+| 11.9 | P2 Approval rule tests | NOT RUN | | `ApprovalQueueRulesTests.swift` written, not run, not committed. |
+| 11.10 | P3 Swipe right on a backlog row shows "To Sprint" | PASS | S | Screenshot taken; swipe revealed the button. |
+| 11.11 | P3 "To Sprint" moves the item into the active sprint | PASS | S | KJU-3 listed under Sprint 1 in the store. |
+| 11.12 | P3 Backlog sprint rule tests | NOT RUN | | `BacklogSprintRulesTests.swift` written, not run, not committed. |
+| 11.13 | P4 Ask an agent: pick an agent, ask a question, saved as a comment addressed to it | WIP | B | Built. Not yet tapped on the phone. |
+| 11.14 | P4 Agent reply via kyjue://reply lands as a comment from the agent | PASS | S | KJU-5 comment "Blocked" and "Blocked until KJU-6 is fixed." from kyjue-heartbeat in the store. The earlier timeout errors were reported but one reply was saved. |
+| 11.15 | P4 Reply rejects a wrong token | NOT TRIED | | Same sign-in path as heartbeat, not tested with a wrong token. |
+| 11.16 | P4 Ask and reply rule tests | NOT RUN | | `AgentQuestionRulesTests.swift` written, not run, not committed. |
+| 11.17 | Mac build passes with the prototype code | PASS | B | `kyjue-Mac` exit 0. Warning count not re-checked. |
+| 11.18 | iPhone build passes with the prototype code | PASS | B | `kyjue-iPhone` exit 0. |
+
+**Decision for you:** the P2 Reject bug (11.7) needs a retest. Tell me when you're back and I'll retest it on screen with a fresh item.
