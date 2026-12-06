@@ -1,9 +1,84 @@
 import SwiftUI
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
+
+/// Search in the navigation bar on iPad and Mac. The iPhone draws its own search field in PhoneBacklogBar.
+private struct DesktopSearch: ViewModifier {
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        if isPhoneIdiom {
+            content
+        } else {
+            content.searchable(text: $text, prompt: "Search key, summary, or labels")
+        }
+    }
+}
+
+@MainActor private var isPhoneIdiom: Bool {
+    #if os(iOS)
+    UIDevice.current.userInterfaceIdiom == .phone
+    #else
+    false
+    #endif
+}
+
+/// iPhone Backlog top row: project bubble, new-item bubble, and a search field, on one line.
+private struct PhoneBacklogBar: View {
+    @Binding var searchText: String
+    @Binding var createType: WorkItemType?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                NotificationCenter.default.post(name: .kyjueShowProjectPicker, object: nil)
+            } label: {
+                bubble(systemImage: "square.stack.3d.up")
+            }
+            .accessibilityLabel("Switch project")
+
+            Menu {
+                ForEach(WorkItemType.allCases) { type in
+                    Button(type.description, systemImage: type.symbolName) { createType = type }
+                }
+            } label: {
+                bubble(systemImage: "plus")
+            }
+            .accessibilityLabel("New work item")
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Appearance.text.opacity(0.7))
+                TextField("Search", text: $searchText)
+                    .foregroundStyle(Appearance.text)
+                    .submitLabel(.search)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(Capsule().fill(Appearance.surface))
+            .overlay(Capsule().stroke(Appearance.fill, lineWidth: 1))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Appearance.background)
+    }
+
+    private func bubble(systemImage: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Appearance.text)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Appearance.surface))
+            .overlay(Circle().stroke(Appearance.fill, lineWidth: 1))
+    }
+}
 
 struct WorkItemListView: View {
     @Environment(\.modelContext) private var modelContext
     let project: Project
+    private var isPhone: Bool { isPhoneIdiom }
 
     @State private var searchText = ""
     @State private var typeFilter: WorkItemType?
@@ -81,6 +156,13 @@ struct WorkItemListView: View {
                 filterPills
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     .listRowBackground(Color.clear)
+                if isPhone {
+                    // The iPhone top row has no room for Sort, so it sits in the list.
+                    Picker("Sort", selection: $sort) {
+                        ForEach(BacklogSort.allCases) { Text($0.title).tag($0) }
+                    }
+                    .listRowBackground(Color.clear)
+                }
             }
 
             Section {
@@ -96,6 +178,8 @@ struct WorkItemListView: View {
                         } label: {
                             WorkItemRow(item: item)
                         }
+                        // Rows sit on the theme background, as on the Mac (no system gray row fill).
+                        .listRowBackground(Color.clear)
                         .contextMenu {
                             if let active = SprintService.activeSprint(in: project), item.sprint?.id != active.id {
                                 Button("Add to \(active.name)") {
@@ -122,7 +206,15 @@ struct WorkItemListView: View {
         .groupedListStyle()
         .scrollContentBackground(.hidden)
         .background(Color.appGroupedBackground)
-        .searchable(text: $searchText, prompt: "Search key, summary, or labels")
+        .modifier(DesktopSearch(text: $searchText))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isPhone {
+                PhoneBacklogBar(searchText: $searchText, createType: $createType)
+            }
+        }
+        #if os(iOS)
+        .toolbar(isPhone ? .hidden : .visible, for: .navigationBar)
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Picker("Sort", selection: $sort) {
@@ -196,6 +288,8 @@ struct WorkItemListView: View {
                     .buttonStyle(.bordered)
                 }
             }
+            // On the iPhone the three filter buttons sit in the middle of the row.
+            .frame(maxWidth: isPhone ? .infinity : nil)
         }
     }
 

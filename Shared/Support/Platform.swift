@@ -31,13 +31,14 @@ extension View {
         #endif
     }
 
-    /// `.insetGrouped` is iOS-only; macOS uses `.inset`.
+    /// iPad uses `.plain` so rows sit on the theme background, like the Mac's `.inset` rows.
     @ViewBuilder
     func groupedListStyle() -> some View {
-        #if os(iOS)
-        self.listStyle(.insetGrouped)
-        #else
+        #if os(macOS)
         self.listStyle(.inset)
+        #else
+        // iOS and watchOS have no .inset list style.
+        self.listStyle(.plain)
         #endif
     }
 }

@@ -6,6 +6,7 @@ import SwiftData
 struct WorkItemTypeDetailSections: View {
     @Environment(\.modelContext) private var modelContext
     let item: WorkItem
+    @State private var showingGoalExample = false
 
     var body: some View {
         switch item.type {
@@ -23,10 +24,26 @@ struct WorkItemTypeDetailSections: View {
 
     private var epicSection: some View {
         Section("Epic") {
-            text("Goal", \.goal, axis: .vertical)
-            optionalDate("Target start", \.targetStart)
-            optionalDate("Target end", \.targetEnd)
+            calendarDate("Target start", \.targetStart)
+            calendarDate("Target end", \.targetEnd)
+            VStack(alignment: .leading, spacing: 6) {
+                text("Goal", \.goal, axis: .vertical)
+                Button("See an example Epic goal") { showingGoalExample = true }
+                    .font(.caption)
+            }
         }
+        .sheet(isPresented: $showingGoalExample) { EpicGoalExampleView() }
+    }
+
+    /// Calendar only: no on/off switch. A date that is not set yet shows today until it is changed.
+    private func calendarDate(_ title: String, _ keyPath: ReferenceWritableKeyPath<WorkItem, Date?>) -> some View {
+        DatePicker(title, selection: Binding(
+            get: { item[keyPath: keyPath] ?? .now },
+            set: { newDate in
+                WorkItemService.change(item, keyPath, to: newDate, field: title, context: modelContext, describe: Self.describeDate)
+            }
+        ), displayedComponents: .date)
+        .datePickerStyle(.graphical)
     }
 
     // MARK: - Story

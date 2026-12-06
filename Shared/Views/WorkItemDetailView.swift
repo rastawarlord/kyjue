@@ -149,15 +149,6 @@ struct WorkItemDetailView: View {
                 LabeledContent("Creator", value: item.creator.isEmpty ? "—" : item.creator)
             }
 
-            Section("Classification") {
-                CommittedTextField(title: "Environment", value: item.environment, axis: .vertical, allowEmpty: true) { value in
-                    WorkItemService.change(item, \.environment, to: value, field: "Environment", context: modelContext, describe: { $0.isEmpty ? "None" : $0 })
-                }
-                CommittedTextField(title: "Security Level", value: item.securityLevel, allowEmpty: true) { value in
-                    WorkItemService.change(item, \.securityLevel, to: value, field: "Security Level", context: modelContext, describe: { $0.isEmpty ? "None" : $0 })
-                }
-            }
-
             WorkItemTypeDetailSections(item: item)
             TimeTrackingSection(item: item)
             CustomFieldsSection(item: item)

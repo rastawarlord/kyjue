@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct PriorityBadge: View {
     let priority: WorkItemPriority
@@ -112,6 +115,15 @@ struct ChildProgressBar: View {
 
 /// Card used on the Kanban board and as the drag preview.
 struct BoardCard: View {
+    /// Card keys are brighter on the iPhone dark theme, where the system gray is hard to read.
+    static var keyColor: Color {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone ? Appearance.text.opacity(0.85) : .secondary
+        #else
+        .secondary
+        #endif
+    }
+
     let item: WorkItem
 
     private var initials: String {
@@ -132,7 +144,7 @@ struct BoardCard: View {
                         .foregroundStyle(.secondary)
                     Text(item.itemKey)
                         .font(Appearance.base(.caption).monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Self.keyColor)
                     Spacer()
                     if item.status == .done {
                         Image(systemName: "checkmark.circle.fill")
@@ -143,7 +155,7 @@ struct BoardCard: View {
 
                 Text(item.summary)
                     .font(Appearance.base(.subheadline))
-                    .foregroundStyle(item.status == .done ? .secondary : .primary)
+                    .foregroundStyle(item.status == .done ? Appearance.text.opacity(0.6) : Appearance.text)
                     .strikethrough(item.status == .done)
                     .multilineTextAlignment(.leading)
                     .lineLimit(3)

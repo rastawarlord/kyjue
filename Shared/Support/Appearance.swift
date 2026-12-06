@@ -1,3 +1,6 @@
+#if os(iOS)
+import UIKit
+#endif
 import SwiftUI
 import OSLog
 
@@ -324,7 +327,24 @@ extension View {
 enum Appearance {
     static var store: AppearanceStore { .shared }
 
-    static var palette: ThemePalette { store.palette(for: store.mode) }
+    static var palette: ThemePalette {
+        #if os(iOS)
+        // iPhone light mode uses its own soft orange. Dark mode is the same blue as the Mac and iPad.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            if store.mode == .light { return iPhoneLightPalette }
+        }
+        #endif
+        return store.palette(for: store.mode)
+    }
+
+    /// iPhone light mode: soft orange.
+    static let iPhoneLightPalette = ThemePalette(
+        background: RGBColor(hex: 0xFFF4E6),
+        surface: RGBColor(hex: 0xFFE7CC),
+        fill: RGBColor(hex: 0xF9D3A4),
+        text: RGBColor(hex: 0x3A220F),
+        accent: RGBColor(hex: 0xD9702A)
+    )
 
     static var background: Color { palette.background.color }
     static var surface: Color { palette.surface.color }

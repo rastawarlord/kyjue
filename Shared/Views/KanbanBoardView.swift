@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
 
 /// How the board's swimlanes (horizontal rows) are grouped.
 enum SwimlaneGrouping: String, CaseIterable, Identifiable {
@@ -23,6 +26,39 @@ struct SwimlaneGroup: Identifiable {
     let symbol: String
     let tint: Color
     let items: [WorkItem]
+}
+
+/// Holds the latest card frames without triggering a view update.
+final class CardFrameStore {
+    var frames: [UUID: CGRect] = [:]
+}
+
+/// Where a card would land in a column: how many cards sit above the drop point.
+struct DropSlot: Equatable {
+    let key: String
+    let index: Int
+}
+
+/// Card frames reported up to each column, so the drop can find the slot under the finger.
+struct CardFramesKey: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+/// A column outline that pulses while a card is over it, so the user sees where the drop will land.
+struct FlashingEdge: View {
+    var body: some View {
+        PhaseAnimator([0.35, 1.0]) { opacity in
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(KyjuePalette.blue, lineWidth: 3)
+                .shadow(color: KyjuePalette.blue, radius: 8)
+                .opacity(opacity)
+        } animation: { _ in
+            .easeInOut(duration: 0.5)
+        }
+    }
 }
 
 struct KanbanBoardView: View {
@@ -49,6 +85,10 @@ struct KanbanBoardView: View {
     @State private var renaming = false
     @State private var draftTitle = ""
     @State private var targetedCell: String?
+    @State private var dropSlot: DropSlot?
+    /// Card positions for drop targeting. A plain box, not @State: writing state during layout makes SwiftUI fault.
+    @State private var cardFrames = CardFrameStore()
+    @State private var liftedCardID: UUID?
 
     private let columns: [WorkItemStatus] = [.todo, .blocked, .inProgress, .review, .done]
     /// Work-in-progress limits per column. Columns over their limit are flagged.
@@ -131,6 +171,9 @@ struct KanbanBoardView: View {
         VStack(spacing: 0) {
             boardHeading
             quickFilters
+            #if os(iOS)
+            dragHint
+            #endif
             Divider()
             GeometryReader { viewport in
             ScrollView([.horizontal, .vertical]) {
@@ -199,7 +242,121 @@ struct KanbanBoardView: View {
 
     // MARK: - Heading and filters
 
+    /// Tells iPad users how to move a card. The grip icon on each card starts the drag.
+    /// iPhone only. The phone gets a shorter header and filter row; iPad and Mac keep the full layout.
+    private var isPhone: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        false
+        #endif
+    }
+
+    @AppStorage("kyjue.phoneHintHidden") private var phoneHintHidden = false
+
+    private var dragHint: some View {
+        if isPhone {
+            return AnyView(phoneDragHint)
+        }
+        return AnyView(desktopDragHint)
+    }
+
+    private var phoneDragHint: some View {
+        Group {
+            if !phoneHintHidden {
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.draw").foregroundStyle(Appearance.text.opacity(0.85))
+                    Text("Press and hold a card, then drag it. Drop between cards to reorder.")
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(Appearance.text.opacity(0.85))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button { phoneHintHidden = true } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Appearance.text.opacity(0.85))
+                    }
+                    .accessibilityLabel("Hide drag tip")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Appearance.background)
+            }
+        }
+    }
+
+    private var desktopDragHint: some View {
+        Label("Drag the ≡ grip on a card to move it to another column or swimlane. Drop it between cards to reorder.", systemImage: "hand.draw")
+            .font(Appearance.base(.caption))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+            .background(Appearance.background)
+            .accessibilityLabel("To move a card, drag its grip handle to another column or swimlane. Drop it between cards to reorder.")
+    }
+
+    @ViewBuilder
     private var boardHeading: some View {
+        #if os(iOS)
+        if isPhone { phoneHeading } else { desktopHeading }
+        #else
+        desktopHeading
+        #endif
+    }
+
+    /// Phone header: one title line, a full-width grouping picker, and a one-line sprint summary.
+    private var phoneHeading: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Tap the pencil to rename the board. The alert is attached to the board view.
+            HStack(spacing: 8) {
+                Text(boardTitle)
+                    .font(Appearance.base(.title3).weight(.bold))
+                    .lineLimit(1)
+                Button {
+                    draftTitle = boardTitle
+                    renaming = true
+                } label: {
+                    Image(systemName: "pencil.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Appearance.accent)
+                }
+                .accessibilityLabel("Rename board")
+            }
+            Text("\(project.name) · \(openCount) open")
+                .font(Appearance.base(.subheadline).weight(.semibold))
+                .lineLimit(1)
+            Picker("Swimlanes", selection: groupingBinding) {
+                ForEach(SwimlaneGrouping.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            phoneSprintLine
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.appCardBackground)
+    }
+
+    @ViewBuilder
+    private var phoneSprintLine: some View {
+        if let sprint = SprintService.activeSprint(in: project) {
+            let progress = SprintService.progress(of: sprint)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Label(sprint.name, systemImage: "flag.fill")
+                        .font(Appearance.base(.caption).weight(.bold))
+                        .foregroundStyle(KyjuePalette.violet)
+                    Spacer(minLength: 0)
+                    Text("\(progress.done)/\(progress.total) done · \(sprint.daysRemaining)d left")
+                        .font(Appearance.base(.caption).monospacedDigit())
+                        .foregroundStyle(sprint.daysRemaining <= 2 ? KyjuePalette.red : Appearance.text.opacity(0.85))
+                }
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
+                    .tint(KyjuePalette.violet)
+            }
+        }
+    }
+
+    private var desktopHeading: some View {
         VStack(spacing: 0) {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
@@ -268,7 +425,49 @@ struct KanbanBoardView: View {
         }
     }
 
+    @ViewBuilder
     private var quickFilters: some View {
+        #if os(iOS)
+        if isPhone { phoneFilters } else { desktopFilters }
+        #else
+        desktopFilters
+        #endif
+    }
+
+    /// Phone filters: short chips in one scrolling row. Less-used actions sit behind the ••• menu.
+    private var phoneFilters: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    filterChip("Mine", isOn: $onlyMine)
+                    filterChip("Recent", isOn: $recentOnly)
+                }
+                .padding(.vertical, 2)
+            }
+            Menu {
+                Button("Custom Fields") { showingCustomFields = true }
+                if let sprint = SprintService.activeSprint(in: project) {
+                    Button("Complete Sprint") { SprintService.complete(sprint, context: modelContext) }
+                    if BurndownService.isVisible(to: AuthSession.shared.current) {
+                        Button("Burndown") { burndownSprint = sprint }
+                    }
+                } else {
+                    Button("Start 2-Week Sprint") { SprintService.startTwoWeekSprint(in: project, context: modelContext) }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .accessibilityLabel("More board actions")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.appGroupedBackground)
+        .sheet(isPresented: $showingCustomFields) { CustomFieldsManagerView(project: project) }
+        .sheet(item: $burndownSprint) { BurndownView(sprint: $0) }
+    }
+
+    private var desktopFilters: some View {
         HStack(spacing: 10) {
             Text("QUICK FILTERS")
                 .font(Appearance.base(.caption).bold())
@@ -392,22 +591,16 @@ struct KanbanBoardView: View {
     }
 
     private func cell(lane: SwimlaneGroup, status: WorkItemStatus) -> some View {
-        let cards = lane.items.filter { $0.status == status }.sorted { $0.numericId < $1.numericId }
+        let cards = lane.items.filter { $0.status == status }.sorted(by: Self.boardOrder)
         let key = "\(lane.id)|\(status.rawValue)"
         let limit = wipLimits[status]
         let columnCount = visibleItems.filter { $0.status == status }.count
         let overLimit = limit.map { columnCount > $0 } ?? false
         return VStack(spacing: 8) {
-            ForEach(cards) { item in
-                NavigationLink {
-                    WorkItemDetailView(item: item)
-                } label: {
-                    BoardCard(item: item)
-                }
-                .buttonStyle(.plain)
-                .draggable(item.id.uuidString) {
-                    BoardCard(item: item).frame(width: 240)
-                }
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, item in
+                let slot = DropSlot(key: key, index: index)
+                if dropSlot == slot { insertionBar }
+                cardView(item)
                 .contextMenu {
                     Menu("Move to") {
                         ForEach(columns.filter { $0 != item.status }) { target in
@@ -416,6 +609,8 @@ struct KanbanBoardView: View {
                     }
                 }
             }
+            let endSlot = DropSlot(key: key, index: cards.count)
+            if dropSlot == endSlot { insertionBar }
             if cards.isEmpty && columnCount == 0 && lane.id == lanes.first?.id {
                 Text("Nothing in \(status.description) yet")
                     .font(Appearance.base(.caption))
@@ -425,18 +620,184 @@ struct KanbanBoardView: View {
                     .padding(.top, 12)
             }
         }
+        .coordinateSpace(name: "kanbanCell")
+        .onPreferenceChange(CardFramesKey.self) { frames in
+            for (id, frame) in frames { cardFrames.frames[id] = frame }
+        }
         .frame(width: columnWidth - 8, alignment: .top)
         .frame(minHeight: 96, alignment: .top)
         .padding(4)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(targetedCell == key ? KyjuePalette.blue.opacity(0.12) : (overLimit ? KyjuePalette.red.opacity(0.05) : Color.clear))
+                .fill(overLimit ? KyjuePalette.red.opacity(0.05) : Color.clear)
         )
+        .overlay {
+            if targetedCell == key {
+                FlashingEdge()
+            }
+        }
+        #if os(iOS)
+        // The whole cell is the drop area, so empty columns and gaps between cards accept drops.
+        .contentShape(Rectangle())
+        .onDrop(of: [.plainText], delegate: CardColumnDropDelegate(
+            slotIndex: { point in
+                // iPhone cards do not report their frames, so each card is estimated at a fixed height.
+                let midYs: [CGFloat] = cards.enumerated().map { index, card in
+                    cardFrames.frames[card.id]?.midY ?? (CGFloat(index) + 0.5) * 150
+                }
+                return KanbanDropRules.slotIndex(cardMidYs: midYs, pointY: point.y)
+            },
+            onHover: { index in
+                if let index {
+                    dropSlot = DropSlot(key: key, index: index)
+                    targetedCell = key
+                } else if dropSlot?.key == key {
+                    dropSlot = nil
+                    if targetedCell == key { targetedCell = nil }
+                }
+            },
+            onMove: { id, index in
+                targetedCell = nil
+                dropSlot = nil
+                drop(id, into: lane, status: status, cards: cards, index: index)
+            }
+        ))
+        #else
         .dropDestination(for: String.self) { ids, _ in
             targetedCell = nil
             return handleDrop(ids, to: status)
         } isTargeted: { isTargeted in
             if isTargeted { targetedCell = key } else if targetedCell == key { targetedCell = nil }
+        }
+        #endif
+    }
+
+    private static func boardOrder(_ a: WorkItem, _ b: WorkItem) -> Bool {
+        a.sortOrder != b.sortOrder ? a.sortOrder < b.sortOrder : a.numericId < b.numericId
+    }
+
+    private var insertionBar: some View {
+        Capsule()
+            .fill(KyjuePalette.blue)
+            .frame(height: 4)
+            .shadow(color: KyjuePalette.blue.opacity(0.9), radius: 6)
+            .padding(.horizontal, 4)
+    }
+
+    /// Moves a dropped card into a lane and column at a slot, and sets its sort position between its neighbours.
+    /// On the epic grouping, the lane decides the epic: a lane's epic, or no epic for "No epic".
+    private func drop(_ id: UUID, into lane: SwimlaneGroup, status: WorkItemStatus, cards: [WorkItem], index: Int) {
+        guard let item = project.items.first(where: { $0.id == id }) else { return }
+        #if os(iOS)
+        #endif
+        // The lane sets the card's field: epic (parent), type, priority, or assignee.
+        switch grouping {
+        case .epic:
+            if item.type != .epic {
+                if lane.id == "none" {
+                    item.parent = nil
+                } else if let epic = project.items.first(where: { $0.id.uuidString == lane.id }), epic.type == .epic {
+                    item.parent = epic
+                }
+            }
+        case .type:
+            if let type = WorkItemType(rawValue: lane.id) { item.type = type }
+        case .priority:
+            if let priority = WorkItemPriority(rawValue: lane.id) { item.priority = priority }
+        case .assignee:
+            let name = lane.id.hasPrefix("assignee-") ? String(lane.id.dropFirst("assignee-".count)) : ""
+            item.assignee = name
+        }
+        if item.status != status {
+            let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
+            if !moved {
+                blockedMessage = WorkItemRules.doneBlockedMessage(for: item)
+                return
+            }
+        }
+        // Neighbours of the slot, ignoring the dragged card itself.
+        let above = cards.prefix(index).last { $0.id != id }
+        let below = cards.dropFirst(index).first { $0.id != id }
+        item.sortOrder = KanbanDropRules.sortOrder(above: above?.sortOrder, below: below?.sortOrder, fallback: Double(item.numericId))
+        item.updatedAt = .now
+    }
+
+    /// One card. On iPad the drag starts only from a grip icon. A whole-card drag fights the board's scroll
+    /// gesture, so the board scrolls instead of the card moving. The card body stays a tap target.
+    @ViewBuilder
+    private func cardView(_ item: WorkItem) -> some View {
+        #if os(iOS)
+        if isPhone {
+            // iPhone: the whole card is the drag handle. A tap opens it; a press-and-hold lifts it.
+            NavigationLink {
+                WorkItemDetailView(item: item)
+            } label: {
+                BoardCard(item: item)
+            }
+            .buttonStyle(.plain)
+            .scaleEffect(liftedCardID == item.id ? 1.05 : 1)
+            .shadow(color: .black.opacity(liftedCardID == item.id ? 0.35 : 0), radius: 10, y: 6)
+            .animation(.spring(duration: 0.2), value: liftedCardID)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.3)
+                    .onEnded { _ in
+                        // The card lifts and buzzes as soon as the hold is recognized, so you know the drag is armed.
+                        liftedCardID = item.id
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        Task {
+                            try? await Task.sleep(for: .seconds(1.5))
+                            if liftedCardID == item.id { liftedCardID = nil }
+                        }
+                    }
+            )
+            .draggable(item.id.uuidString) {
+                BoardCard(item: item).frame(width: 220)
+            }
+            .contextMenu { moveMenu(item) }
+        } else {
+        ZStack(alignment: .topTrailing) {
+            NavigationLink {
+                WorkItemDetailView(item: item)
+            } label: {
+                BoardCard(item: item)
+            }
+            .buttonStyle(.plain)
+            Image(systemName: "line.3.horizontal")
+                .font(Appearance.base(.callout).weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .draggable(item.id.uuidString) {
+                    BoardCard(item: item).frame(width: 240)
+                }
+                .accessibilityLabel("Drag \(item.itemKey)")
+        }
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(key: CardFramesKey.self, value: [item.id: geo.frame(in: .named("kanbanCell"))])
+            }
+        )
+        .contextMenu { moveMenu(item) }
+        }
+        #else
+        NavigationLink {
+            WorkItemDetailView(item: item)
+        } label: {
+            BoardCard(item: item)
+        }
+        .buttonStyle(.plain)
+        .draggable(item.id.uuidString) {
+            BoardCard(item: item).frame(width: 240)
+        }
+        .contextMenu { moveMenu(item) }
+        #endif
+    }
+
+    private func moveMenu(_ item: WorkItem) -> some View {
+        Menu("Move to") {
+            ForEach(columns.filter { $0 != item.status }) { target in
+                Button(target.description) { move(item, to: target) }
+            }
         }
     }
 
@@ -457,3 +818,46 @@ struct KanbanBoardView: View {
         if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item) }
     }
 }
+
+#if os(iOS)
+import UniformTypeIdentifiers
+
+/// Drop handling for one Kanban column on iOS 17+. Receives the card's id as plain text from `.draggable`.
+@MainActor
+struct CardColumnDropDelegate: DropDelegate {
+    /// Returns the slot index for a point in the column's coordinate space.
+    let slotIndex: (CGPoint) -> Int
+    /// Called with the slot while a card hovers, or nil when it leaves.
+    let onHover: (Int?) -> Void
+    /// Called on drop with the card id and the slot index.
+    let onMove: (UUID, Int) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.plainText])
+    }
+
+    func dropEntered(info: DropInfo) {
+        onHover(slotIndex(info.location))
+    }
+
+    func dropExited(info: DropInfo) {
+        onHover(nil)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        onHover(slotIndex(info.location))
+        return DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        onHover(nil)
+        guard let provider = info.itemProviders(for: [.plainText]).first else { return false }
+        let index = slotIndex(info.location)
+        _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard let raw = object as? String, let id = UUID(uuidString: raw) else { return }
+            Task { @MainActor in onMove(id, index) }
+        }
+        return true
+    }
+}
+#endif
