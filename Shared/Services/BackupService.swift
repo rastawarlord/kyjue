@@ -66,10 +66,11 @@ enum BackupService {
     // MARK: - Restore
 
     /// Reads a backup and adds its contents to this Mac.
-    /// - Nothing that already exists is changed or removed.
+    /// - Existing projects, items, and accounts are not changed or removed. Restore only adds projects.
     /// - A project keeps its original name and key when no project with that key exists and `keepOriginalNames` is on.
     ///   Otherwise it is added as "<name> (restored)".
-    /// - App settings are written back when the backup has them and `restoreSettings` is on.
+    /// - App settings are written back when the backup has them and `restoreSettings` is on. They replace the
+    ///   current values, which are saved first as one undoable Change History entry.
     /// - Accounts are never restored. The report lists the ones that are missing here.
     static func restore(
         from url: URL,
@@ -102,6 +103,16 @@ enum BackupService {
             }
 
             if options.restoreSettings, let settings = document.settings {
+                // Save the current values before anything is overwritten, as one undoable entry.
+                // Encoding happens inside this do block, so a failure here rolls back the projects too.
+                let steps = try AppSettingsBackup.undoSteps(for: settings, in: defaults)
+                if !steps.isEmpty {
+                    ChangeHistory.shared.record(
+                        "Replaced app settings with the settings in \(url.lastPathComponent)",
+                        actor: WorkItemService.currentUser,
+                        steps: steps
+                    )
+                }
                 AppSettingsBackup.restore(settings, into: defaults) { projectIDMap[$0] }
                 if reloadAppearance { AppearanceStore.shared.reloadFromDefaults() }
                 report.settingsRestored = true
@@ -168,6 +179,7 @@ enum BackupService {
             )
             item.resolution = WorkItemResolution(rawValue: itemBackup.resolution) ?? .none
             item.resolutionDate = itemBackup.resolutionDate
+            item.closeStatement = itemBackup.closeStatement ?? ""
             item.createdAt = itemBackup.createdAt
             item.updatedAt = itemBackup.updatedAt
             item.targetStart = itemBackup.targetStart
@@ -427,6 +439,8 @@ struct ItemBackup: Codable {
     let createdAt: Date
     let updatedAt: Date
     let dueDate: Date?
+    /// Version 3 and later. Absent in older backups.
+    let closeStatement: String?
     let targetStart: Date?
     let targetEnd: Date?
     let parentKey: String?
@@ -458,6 +472,7 @@ struct ItemBackup: Codable {
         createdAt = item.createdAt
         updatedAt = item.updatedAt
         dueDate = item.dueDate
+        closeStatement = item.closeStatement
         targetStart = item.targetStart
         targetEnd = item.targetEnd
         parentKey = item.parent?.itemKey

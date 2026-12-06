@@ -174,7 +174,7 @@ struct CreateWorkItemSheet: View {
         values.storyPoints = type == .story ? Int(storyPointsText.trimmed) : nil
         values.hoursEstimate = (type == .task || type == .subtask) ? Double(hoursText.trimmed) : nil
 
-        WorkItemService.createItem(
+        _ = WorkItemService.createItemIfValid(
             in: project,
             type: type,
             summary: summary.trimmed,

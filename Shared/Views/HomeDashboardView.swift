@@ -24,6 +24,8 @@ struct HomeDashboardView: View {
     @State private var dragStart: HomeLayout?
     /// Height of the header and stat tiles, so the card grid can fill the rest of the window.
     @State private var topHeight: CGFloat = 0
+    /// Shows the rename warning sheet for the project name.
+    @State private var renamingProject = false
 
     private var shownLayout: HomeLayout { preview ?? layout }
 
@@ -66,7 +68,7 @@ struct HomeDashboardView: View {
         if ending { commit(resized) } else { preview = resized }
     }
 
-    private var openCount: Int { items.filter { $0.status != .done }.count }
+    private var openCount: Int { items.filter { $0.status.isOpen }.count }
 
     private var doneThisWeekCount: Int {
         let weekStart = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
@@ -77,7 +79,7 @@ struct HomeDashboardView: View {
     private var dueSoon: [WorkItem] {
         let horizon = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
         return items
-            .filter { $0.status != .done && ($0.dueDate ?? .distantFuture) <= horizon }
+            .filter { $0.status.isOpen && ($0.dueDate ?? .distantFuture) <= horizon }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
     }
 
@@ -215,16 +217,30 @@ struct HomeDashboardView: View {
 
     // MARK: - Header and stats
 
-    /// The project name and an optional description. Both are editable by any signed-in user.
+    /// The project name and an optional description. The name opens the rename warning sheet; the description is edited inline.
     /// A blank description shows only a pencil icon; click it to type, and the change saves when you click away.
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                CommittedTextField(title: "Project name", value: project.name) { value in
-                    saveProjectChange { project.name = value }
+                Button {
+                    renamingProject = true
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(project.name)
+                            .font(Appearance.base(.largeTitle).bold())
+                        Image(systemName: "pencil")
+                            .font(Appearance.base(.title3))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .font(Appearance.base(.largeTitle).bold())
-                .textFieldStyle(.plain)
+                .buttonStyle(.plain)
+                .help("Rename the project. A warning shows first.")
+                .accessibilityLabel("Project name, \(project.name)")
+                .accessibilityHint("Opens the rename warning")
+            }
+            .sheet(isPresented: $renamingProject) {
+                RenameProjectSheet(project: project)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "pencil")

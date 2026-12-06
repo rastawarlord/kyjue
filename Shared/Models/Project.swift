@@ -5,7 +5,7 @@ import SwiftData
 final class Project {
     @Attribute(.unique) var id: UUID
     var name: String
-    /// Uppercase 2–5 letter prefix used in item keys, e.g. "KJU".
+    /// Uppercase 2–5 letter project code. Item keys no longer use it (they are 4 random characters).
     var key: String
     var category: String
     var lead: String
@@ -47,14 +47,29 @@ final class Project {
         (2...5).contains(key.count) && key.allSatisfy { $0 >= "A" && $0 <= "Z" }
     }
 
-    /// Reserves the next item number and returns both the numeric ID and the item key.
+    /// Item keys are exactly 4 characters from A-Z, a-z, 0-9 (owner decision, 2026-12-06).
+    static let itemKeyAlphabet: [Character] = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+    static let itemKeyLength = 4
+
+    /// A random item key from `itemKeyAlphabet`. Not checked for uniqueness; `allocateItemNumber` does that.
+    static func randomItemKey() -> String {
+        String((0..<itemKeyLength).map { _ in itemKeyAlphabet[Int.random(in: 0..<itemKeyAlphabet.count)] })
+    }
+
+    /// Reserves the next item number and returns both the numeric ID and a new item key.
+    /// The key is unique within this project. Uniqueness ignores case, so "aB3d" and "AB3D" cannot both exist.
     func allocateItemNumber() -> (numericId: Int, itemKey: String) {
         let number = nextItemNumber
         nextItemNumber += 1
-        return (number, "\(key)-\(number)")
+        let taken = Set(items.map { $0.itemKey.lowercased() })
+        var candidate = Project.randomItemKey()
+        while taken.contains(candidate.lowercased()) {
+            candidate = Project.randomItemKey()
+        }
+        return (number, candidate)
     }
 
-    /// Returns the next item key (e.g. "KJU-7") and advances the counter.
+    /// Returns a new item key (e.g. "aB3d") and advances the counter.
     func generateNextKey() -> String {
         allocateItemNumber().itemKey
     }

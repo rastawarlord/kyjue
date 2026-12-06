@@ -32,18 +32,37 @@ enum WorkItemType: String, Codable, CaseIterable, Identifiable, Sendable, Custom
 
 enum StatusCategory: String, Codable, CaseIterable, Sendable, CustomStringConvertible {
     case toDo, inProgress, done
+    /// Overcome By Events: kept and visible, but neither open work nor Done.
+    case obe
+    /// Canceled: kept and visible, never open.
+    case closed
 
     var description: String {
         switch self {
         case .toDo: "To Do"
         case .inProgress: "In Progress"
         case .done: "Done"
+        case .obe: "OBE"
+        case .closed: "Closed"
+        }
+    }
+
+    /// Only To Do and In Progress are open work. Done, OBE and Closed are not open tickets (owner decision, 2026-12-06).
+    var isOpen: Bool {
+        switch self {
+        case .toDo, .inProgress: true
+        case .done, .obe, .closed: false
         }
     }
 }
 
 enum WorkItemStatus: String, Codable, CaseIterable, Identifiable, Sendable, CustomStringConvertible {
     case todo, blocked, inProgress, review, done
+    /// Overcome By Events: the ticket is kept, but events after its creation made it irrelevant.
+    /// It is not Done and is not deleted.
+    case obe
+    /// Canceled: the ticket is kept and visible, but it will not be worked on. Never open.
+    case canceled
 
     var id: String { rawValue }
 
@@ -54,6 +73,8 @@ enum WorkItemStatus: String, Codable, CaseIterable, Identifiable, Sendable, Cust
         case .inProgress: "In Progress"
         case .review: "Review"
         case .done: "Done"
+        case .obe: "OBE"
+        case .canceled: "Canceled"
         }
     }
 
@@ -64,6 +85,19 @@ enum WorkItemStatus: String, Codable, CaseIterable, Identifiable, Sendable, Cust
         case .inProgress: .inProgress
         case .review: .inProgress
         case .done: .done
+        case .obe: .obe
+        case .canceled: .closed
+        }
+    }
+
+    /// Open work is To Do, Blocked, In Progress and Review. Done, OBE and Canceled are not open.
+    var isOpen: Bool { category.isOpen }
+
+    /// Done, OBE and Canceled each need a close statement that says how the ticket was closed.
+    var requiresCloseStatement: Bool {
+        switch self {
+        case .done, .obe, .canceled: true
+        case .todo, .blocked, .inProgress, .review: false
         }
     }
 }

@@ -160,7 +160,7 @@ struct KanbanBoardView: View {
         }
     }
 
-    private var openCount: Int { project.items.filter { $0.status != .done }.count }
+    private var openCount: Int { project.items.filter { $0.status.isOpen }.count }
 
     // MARK: - Body
 
@@ -738,7 +738,7 @@ struct KanbanBoardView: View {
         if item.status != status {
             let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
             if !moved {
-                blockedMessage = WorkItemRules.doneBlockedMessage(for: item)
+                blockedMessage = WorkItemRules.doneBlockedMessage(for: item, target: status)
                 return
             }
         }
@@ -842,7 +842,7 @@ struct KanbanBoardView: View {
     /// Moves a card to a column. A move to Done that skips a required field is refused and explained.
     private func move(_ item: WorkItem, to status: WorkItemStatus) {
         let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
-        if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item) }
+        if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item, target: status) }
     }
 }
 

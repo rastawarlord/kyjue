@@ -39,7 +39,7 @@ final class WorkItemLink {
 enum DependencyRules {
     /// The blocker has not finished, and the blocked item starts before the blocker ends.
     static func isConflict(blocker: WorkItem, blocked: WorkItem) -> Bool {
-        guard blocker.status != .done,
+        guard blocker.status.isOpen,
               let blockedStart = blocked.targetStart,
               let blockerEnd = blocker.targetEnd else { return false }
         return blockedStart < blockerEnd
@@ -50,6 +50,6 @@ enum DependencyRules {
         item.incomingLinks
             .filter { $0.type == .blocks }
             .compactMap(\.source)
-            .filter { $0.status != .done }
+            .filter { $0.status.isOpen }
     }
 }

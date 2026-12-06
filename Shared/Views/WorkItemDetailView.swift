@@ -92,6 +92,14 @@ struct WorkItemDetailView: View {
                         .font(Appearance.base(.caption))
                         .foregroundStyle(.orange)
                 }
+                CommittedTextField(title: "Close statement", value: item.closeStatement, allowEmpty: true) { newText in
+                    WorkItemService.setCloseStatement(newText, of: item, context: modelContext)
+                }
+                if item.closeStatement.trimmed.isEmpty {
+                    Label("Required before Done: Close statement (say how it was closed)", systemImage: "exclamationmark.triangle")
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.orange)
+                }
                 if item.type == .subtask || WorkItemRules.epicChildTypes.contains(item.type) {
                     Picker(item.type == .subtask ? "Parent" : "Parent epic", selection: Binding(
                         get: { item.parent?.id },

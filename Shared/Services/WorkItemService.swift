@@ -9,6 +9,45 @@ enum WorkItemService {
         return name.isEmpty ? "You" : name
     }
 
+    /// Plain-language reason a ticket cannot be created yet, or nil when it can.
+    /// Acceptance criteria are required on every ticket type. The rule lives in WorkItemRules.missingForCreate.
+    static func creationRefusal(type: WorkItemType, draft: WorkItemDraft) -> String? {
+        let missing = WorkItemRules.missingForCreate(type: type, acceptanceCriteria: draft.acceptanceCriteria, parent: nil)
+        guard missing.contains("Acceptance criteria") else { return nil }
+        return "Add acceptance criteria before you create this \(type.description.lowercased()). Every ticket needs them."
+    }
+
+    /// Creates the ticket only when it passes `creationRefusal`. Returns nil, and creates nothing, otherwise.
+    @discardableResult
+    static func createItemIfValid(
+        in project: Project,
+        type: WorkItemType,
+        summary: String,
+        details: String = "",
+        priority: WorkItemPriority = .medium,
+        assignee: String = "",
+        labels: [String] = [],
+        dueDate: Date? = nil,
+        parent: WorkItem? = nil,
+        draft: WorkItemDraft = WorkItemDraft(),
+        context: ModelContext
+    ) -> WorkItem? {
+        guard creationRefusal(type: type, draft: draft) == nil else { return nil }
+        return createItem(
+            in: project,
+            type: type,
+            summary: summary,
+            details: details,
+            priority: priority,
+            assignee: assignee,
+            labels: labels,
+            dueDate: dueDate,
+            parent: parent,
+            draft: draft,
+            context: context
+        )
+    }
+
     @discardableResult
     static func createItem(
         in project: Project,
@@ -80,13 +119,26 @@ enum WorkItemService {
         return true
     }
 
+    /// Saves the close statement: a short text saying how the ticket was closed. Returns false when it is over the limit.
+    @discardableResult
+    static func setCloseStatement(_ text: String, of item: WorkItem, context: ModelContext) -> Bool {
+        changeLongText(item, \.closeStatement, to: text.trimmed, field: "Close statement", context: context)
+    }
+
+    /// Plain-language reason a move to `target` is refused when the close statement is empty.
+    static func closeStatementMissingMessage(for item: WorkItem, target: WorkItemStatus = .done) -> String {
+        "\(item.itemKey) can't move to \(target.description) yet. Add a close statement that says how it was closed."
+    }
+
     /// Status changes also keep resolution in step: Done sets resolution, reopening clears it.
-    /// Returns false, and changes nothing, when moving to Done would skip a required field.
+    /// Returns false, and changes nothing, when the move needs a close statement (Done, OBE, Canceled) and it is missing,
+    /// or when Done would skip another required field.
+    /// OBE and Canceled do not set resolution.
     @discardableResult
     static func changeStatus(of item: WorkItem, to newStatus: WorkItemStatus, context: ModelContext) -> Bool {
         let oldStatus = item.status
         guard oldStatus != newStatus else { return true }
-        if newStatus == .done, !WorkItemRules.missingForDone(item).isEmpty { return false }
+        if !WorkItemRules.missingForDone(item, target: newStatus).isEmpty { return false }
         let oldResolution = item.resolution
 
         item.status = newStatus

@@ -73,7 +73,7 @@ struct MainNavigationView: View {
         switch command.action {
         case .setStatus(let status):
             let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
-            if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item) }
+            if !moved { blockedMessage = WorkItemRules.doneBlockedMessage(for: item, target: status) }
         case .addBlocker:
             dependencyRequest = DependencyRequest(anchorID: item.id, direction: .selectedIsBlocked)
         case .addBlocked:

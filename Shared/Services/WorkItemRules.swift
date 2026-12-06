@@ -17,7 +17,8 @@ enum WorkItemRules {
     /// Names of required fields that are still empty when a ticket is created.
     static func missingForCreate(type: WorkItemType, acceptanceCriteria: String, parent: WorkItem?) -> [String] {
         var missing: [String] = []
-        if type == .story, acceptanceCriteria.trimmed.isEmpty {
+        // Every ticket needs acceptance criteria (owner decision, 2026-12-06).
+        if acceptanceCriteria.trimmed.isEmpty {
             missing.append("Acceptance criteria")
         }
         if type == .subtask, !isValidSubtaskParent(parent) {
@@ -26,24 +27,27 @@ enum WorkItemRules {
         return missing
     }
 
-    /// Names of required fields that are still empty when a ticket is moved to Done.
-    static func missingForDone(_ item: WorkItem) -> [String] {
-        switch item.type {
-        case .story:
-            return item.acceptanceCriteria.trimmed.isEmpty ? ["Acceptance criteria"] : []
-        case .changeRequest where item.project?.requiresChangeRequestApproval == true:
-            var missing: [String] = []
+    /// Names of required fields that are still empty when a ticket is moved to `target` (default Done).
+    /// Every Done, OBE or Canceled ticket needs a close statement that says how it was closed (owner decision, 2026-12-06).
+    /// Story acceptance criteria and Change Request approval are checked only for Done.
+    static func missingForDone(_ item: WorkItem, target: WorkItemStatus = .done) -> [String] {
+        var missing: [String] = []
+        if target == .done, item.type == .story, item.acceptanceCriteria.trimmed.isEmpty {
+            missing.append("Acceptance criteria")
+        }
+        if target.requiresCloseStatement, item.closeStatement.trimmed.isEmpty {
+            missing.append("Close statement")
+        }
+        if target == .done, item.type == .changeRequest, item.project?.requiresChangeRequestApproval == true {
             if item.approver.trimmed.isEmpty { missing.append("Approver") }
             if item.approvedAt == nil { missing.append("Approval") }
-            return missing
-        default:
-            return []
         }
+        return missing
     }
 
-    /// Message shown when a move to Done is refused.
-    static func doneBlockedMessage(for item: WorkItem) -> String {
-        "\(item.itemKey) can't move to Done yet. Add: \(missingForDone(item).joined(separator: ", "))."
+    /// Message shown when a move to `target` (default Done) is refused.
+    static func doneBlockedMessage(for item: WorkItem, target: WorkItemStatus = .done) -> String {
+        "\(item.itemKey) can't move to \(target.description) yet. Add: \(missingForDone(item, target: target).joined(separator: ", "))."
     }
 
     static func isValidSubtaskParent(_ parent: WorkItem?) -> Bool {

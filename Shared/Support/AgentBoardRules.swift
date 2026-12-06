@@ -10,7 +10,7 @@ enum AgentBoardRules {
 
     /// Open work grouped by assignee. Blocked items sort first inside each group. Unassigned work comes last.
     static func openByAssignee(_ items: [WorkItem]) -> [(name: String, items: [WorkItem])] {
-        let open = items.filter { $0.status != .done }
+        let open = items.filter { $0.status.isOpen }
         let names = Set(open.map { $0.assignee.trimmed })
         return names.sorted { a, b in
             if a.isEmpty != b.isEmpty { return b.isEmpty }

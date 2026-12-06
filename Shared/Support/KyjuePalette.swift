@@ -22,6 +22,8 @@ extension WorkItemStatus {
         case .inProgress: KyjuePalette.blue
         case .review: KyjuePalette.violet
         case .done: KyjuePalette.green
+        case .obe: KyjuePalette.slate
+        case .canceled: KyjuePalette.slate
         }
     }
 }

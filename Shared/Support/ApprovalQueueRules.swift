@@ -9,7 +9,7 @@ enum ApprovalQueueRules {
                 item.type == .changeRequest
                     && !item.approver.trimmed.isEmpty
                     && item.approvedAt == nil
-                    && item.status != .done
+                    && item.status.isOpen
                     && !isRejected(item)
             }
             .sorted { $0.updatedAt > $1.updatedAt }

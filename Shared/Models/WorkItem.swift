@@ -35,8 +35,14 @@ final class WorkItem {
     var goal = ""
     /// Story: "As a… I want… so that…".
     var userStory = ""
-    /// Story: required before Done.
+    /// Required on every ticket at creation.
     var acceptanceCriteria = ""
+    /// Required before a ticket moves to Done: a short text saying how it was closed.
+    /// The default keeps an existing store readable (lightweight migration).
+    var closeStatement: String = ""
+    /// Set when the item's sprint closes and the item is Done, OBE or Canceled. Archived items are hidden from default lists.
+    /// The default keeps an existing store readable (lightweight migration).
+    var archived: Bool = false
     /// Story only.
     var storyPoints: Int? = nil
     /// Task and Sub-task only.

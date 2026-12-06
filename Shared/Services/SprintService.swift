@@ -52,8 +52,12 @@ enum SprintService {
             next = created
         }
 
+        // Closed-category items (Done, OBE, Canceled) are archived with the sprint and never roll over.
+        for item in sprint.items where !item.status.isOpen {
+            item.archived = true
+        }
         let unfinished = sprint.items
-            .filter { $0.status != .done }
+            .filter { $0.status.isOpen }
             .sorted { $0.sortOrder < $1.sortOrder }
         // Put rolled-over work at the top of the list, in its original order.
         let base = (sprint.project?.items.map(\.sortOrder).min() ?? 0) - Double(unfinished.count)
