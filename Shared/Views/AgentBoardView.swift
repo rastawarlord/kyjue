@@ -4,6 +4,7 @@ import SwiftData
 /// iPhone: open work grouped by who owns it. AI agents are marked. Blocked items show in red.
 struct AgentBoardView: View {
     @Query(sort: \AppUser.username) private var users: [AppUser]
+    @Environment(\.modelContext) private var modelContext
     let project: Project
 
     var body: some View {
@@ -27,6 +28,13 @@ struct AgentBoardView: View {
                                 }
                                 // Rows sit on the theme background, as on the Backlog.
                                 .listRowBackground(Color.clear)
+                                .contextMenu {
+                                    // Records a heartbeat for the agent that owns this item.
+                                    Button("Report heartbeat as \(item.assignee)", systemImage: "heart.fill") {
+                                        HeartbeatReporter.checkIn(agent: item.assignee, on: item, context: modelContext)
+                                    }
+                                    .disabled(item.assignee.trimmed.isEmpty)
+                                }
                             }
                         } header: {
                             header(for: group.name, count: group.items.count)
@@ -47,10 +55,22 @@ struct AgentBoardView: View {
             Text(name.isEmpty ? "Unassigned" : name)
             if isAgent(name) {
                 Label("AI agent", systemImage: "cpu").font(.caption)
+                heartbeat(for: name)
             }
             Spacer()
             Text("\(count) open").font(.caption)
         }
+    }
+
+    /// Heartbeat: when the agent last changed something. Amber when it has gone quiet.
+    @ViewBuilder
+    private func heartbeat(for name: String) -> some View {
+        let last = AgentHeartbeat.lastReport(of: name, in: project.items)
+        let silent = AgentHeartbeat.isSilent(lastReport: last, now: .now)
+        Text(last.map { "reported \(RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: .now))" } ?? "no reports yet")
+            .font(.caption)
+            .foregroundStyle(silent ? Color.orange : Color.secondary)
+            .accessibilityLabel(silent ? "Silent. " : "")
     }
 
     private func isAgent(_ name: String) -> Bool {

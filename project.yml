@@ -24,14 +24,18 @@ targets:
     sources:
       - path: Shared
       - path: Apps/iPhone
+        excludes:
+          - Info.plist
     settings:
       base:
         PRODUCT_NAME: kyjue-iPhone
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Apps/iPhone/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.phone
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
     dependencies:
       - target: kyjue-Watch
         embed: true

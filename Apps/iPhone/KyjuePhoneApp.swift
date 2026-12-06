@@ -27,6 +27,7 @@ struct KyjuePhoneApp: App {
 /// Shows the phone's navigation and sends the blocked items to the Watch whenever they change.
 private struct PhoneRoot: View {
     @Query(sort: \Project.name) private var projects: [Project]
+    @Environment(\.modelContext) private var modelContext
 
     private var blocked: [BlockedItemSnapshot] {
         projects.flatMap { BlockedSnapshotCoding.snapshot(of: $0.items) }
@@ -34,6 +35,12 @@ private struct PhoneRoot: View {
 
     var body: some View {
         MainNavigationView()
+            // kyjue:// links from agents, for example a heartbeat check-in.
+            .onOpenURL { KyjueURLHandler.handle($0, context: modelContext) }
+            // The theme background and color scheme cover the whole window in every orientation.
+            // Without this, a rotated window showed white.
+            .background(Appearance.background.ignoresSafeArea())
+            .preferredColorScheme(Appearance.colorScheme)
             .onAppear { BlockedItemsBridge.shared.publish(blocked) }
             .onChange(of: blocked) { _, newValue in BlockedItemsBridge.shared.publish(newValue) }
     }
