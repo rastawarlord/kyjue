@@ -26,6 +26,7 @@ enum BacklogDueWindow: String, CaseIterable, Identifiable {
 struct BacklogFilter: Equatable {
     var type: WorkItemType?
     var priority: WorkItemPriority?
+    var severity: BugSeverity?
     var status: WorkItemStatus?
     var assignee: BacklogChoice<String> = .any
     var sprint: BacklogChoice<UUID> = .any
@@ -37,8 +38,11 @@ struct BacklogFilter: Equatable {
 
     /// Whether the item passes every active filter. `now` is injected so the due windows are testable.
     func matches(_ item: WorkItem, now: Date = .now) -> Bool {
+        // Archived items are hidden from the default lists (owner decision, 2026-12-06).
+        if item.archived { return false }
         if let type, item.type != type { return false }
         if let priority, item.priority != priority { return false }
+        if let severity, item.severity != severity { return false }
         if let status, item.status != status { return false }
         switch assignee {
         case .any: break
@@ -64,10 +68,11 @@ struct BacklogFilter: Equatable {
             switch due {
             case .noDueDate:
                 if item.dueDate != nil { return false }
+            // Done items never count in either window (owner decision, 2026-12-06).
             case .overdue:
-                guard let date = item.dueDate, date < now, item.status != .done else { return false }
+                guard let date = item.dueDate, date < now, item.status.isOpen else { return false }
             case .nextTwoWeeks:
-                guard let date = item.dueDate, date >= now,
+                guard let date = item.dueDate, date >= now, item.status.isOpen,
                       date <= now.addingTimeInterval(14 * 24 * 60 * 60) else { return false }
             }
         }

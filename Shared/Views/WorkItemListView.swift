@@ -84,6 +84,9 @@ struct WorkItemListView: View {
     @State private var filter = BacklogFilter()
     @State private var createType: WorkItemType?
     @State private var sort: BacklogSort = .id
+    @State private var pendingDelete: [WorkItem] = []
+    @State private var confirmingDelete = false
+    @State private var confirmingPermanentDelete = false
 
     private var sortedItems: [WorkItem] {
         switch sort {
@@ -94,6 +97,19 @@ struct WorkItemListView: View {
                 let a = WorkItemPriority.allCases.firstIndex(of: $0.priority) ?? 0
                 let b = WorkItemPriority.allCases.firstIndex(of: $1.priority) ?? 0
                 return a == b ? $0.numericId < $1.numericId : a < b
+            }
+        case .severity:
+            // Critical first, then High, Medium, Low; items with no severity go last.
+            project.items.sorted {
+                switch ($0.severity, $1.severity) {
+                case let (a?, b?):
+                    let ia = BugSeverity.allCases.firstIndex(of: a) ?? 0
+                    let ib = BugSeverity.allCases.firstIndex(of: b) ?? 0
+                    return ia == ib ? $0.numericId < $1.numericId : ia < ib
+                case (_?, nil): return true
+                case (nil, _?): return false
+                case (nil, nil): return $0.numericId < $1.numericId
+                }
             }
         case .type:
             project.items.sorted {
@@ -129,7 +145,7 @@ struct WorkItemListView: View {
         sortedItems.filter { filter.matches($0) && matchesSearch($0) }
     }
 
-    /// Filtered items in sections: "No sprint" first, then each sprint in date order.
+    /// Filtered items in sections: "Backlog" (items with no sprint) first, then each sprint in date order.
     private var groups: [BacklogGroup] {
         let items = filteredItems
         let sprints = project.sprints.sorted { $0.startDate < $1.startDate }
@@ -137,7 +153,7 @@ struct WorkItemListView: View {
         var result: [BacklogGroup] = []
         let loose = items.filter { item in item.sprint.map { !sprintIDs.contains($0.id) } ?? true }
         if !loose.isEmpty {
-            result.append(BacklogGroup(id: "none", title: "No sprint", items: loose))
+            result.append(BacklogGroup(id: "none", title: "Backlog", items: loose))
         }
         for sprint in sprints {
             let inSprint = items.filter { $0.sprint?.id == sprint.id }
@@ -227,7 +243,7 @@ struct WorkItemListView: View {
                             }
                         }
                     }
-                    .onDelete { delete(group.items, at: $0) }
+                    .onDelete { requestDelete(group.items, at: $0) }
                 } header: {
                     HStack {
                         Text(group.title)
@@ -271,6 +287,23 @@ struct WorkItemListView: View {
         .sheet(item: $createType) { type in
             CreateWorkItemSheet(project: project, defaultType: type)
         }
+        .alert(deleteTitle, isPresented: $confirmingDelete) {
+            // Default: the delete is recorded in Change History and can be undone.
+            Button("Delete", role: .destructive) { deletePending() }
+            Button("Delete Permanently…", role: .destructive) {
+                // Second warning opens after this alert closes.
+                Task { @MainActor in confirmingPermanentDelete = true }
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = [] }
+        } message: {
+            Text(deleteMessage(permanent: false))
+        }
+        .alert(permanentDeleteTitle, isPresented: $confirmingPermanentDelete) {
+            Button("Delete Permanently", role: .destructive) { deletePermanently() }
+            Button("Cancel", role: .cancel) { pendingDelete = [] }
+        } message: {
+            Text(deleteMessage(permanent: true))
+        }
         .overlay {
             if filteredItems.isEmpty {
                 if searchText.isEmpty && !hasActiveFilters {
@@ -304,6 +337,15 @@ struct WorkItemListView: View {
                 }
 
                 Menu {
+                    Picker("Severity", selection: $filter.severity) {
+                        Text("Any").tag(nil as BugSeverity?)
+                        ForEach(BugSeverity.allCases) { Text($0.description).tag(Optional($0)) }
+                    }
+                } label: {
+                    pill("Severity", value: filter.severity?.description, active: filter.severity != nil)
+                }
+
+                Menu {
                     Picker("Status", selection: $filter.status) {
                         Text("Any").tag(nil as WorkItemStatus?)
                         ForEach(WorkItemStatus.allCases) { Text($0.description).tag(Optional($0)) }
@@ -326,11 +368,11 @@ struct WorkItemListView: View {
                 Menu {
                     Picker("Sprint", selection: $filter.sprint) {
                         Text("Any sprint").tag(BacklogChoice<UUID>.any)
-                        Text("No sprint").tag(BacklogChoice<UUID>.none)
+                        Text("Backlog").tag(BacklogChoice<UUID>.none)
                         ForEach(sprintsByDate) { Text($0.name).tag(BacklogChoice<UUID>.value($0.id)) }
                     }
                 } label: {
-                    pill("Sprint", value: choiceTitle(filter.sprint, none: "No sprint") { id in
+                    pill("Sprint", value: choiceTitle(filter.sprint, none: "Backlog") { id in
                         sprintsByDate.first { $0.id == id }?.name ?? "Sprint"
                     }, active: filter.sprint != .any)
                 }
@@ -400,16 +442,127 @@ struct WorkItemListView: View {
         .foregroundStyle(active ? KyjuePalette.blue : Color.primary)
     }
 
-    private func delete(_ items: [WorkItem], at offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(items[index])
+    /// Swipe delete asks first. The rows stay until the person confirms.
+    private func requestDelete(_ items: [WorkItem], at offsets: IndexSet) {
+        pendingDelete = offsets.map { items[$0] }
+        confirmingDelete = !pendingDelete.isEmpty
+    }
+
+    /// Default delete. Takes a snapshot first, so Undo in Change History can rebuild the items with their children,
+    /// comments, activity, links, work logs and custom field values.
+    private func deletePending() {
+        let roots = pendingRoots
+        guard !roots.isEmpty else {
+            pendingDelete = []
+            return
         }
+        let snapshot = WorkItemSnapshot.capture(roots)
+        ChangeHistory.shared.record(
+            deleteSummary(roots, permanent: false),
+            actor: currentActor,
+            steps: [.workItemSnapshot(snapshot)]
+        )
+        for item in pendingDelete {
+            modelContext.delete(item)
+        }
+        pendingDelete = []
+    }
+
+    /// Permanent delete, behind its own warning. No snapshot is taken, so it cannot be undone.
+    /// Change History records that it happened.
+    private func deletePermanently() {
+        let roots = pendingRoots
+        ChangeHistory.shared.recordPermanent(
+            deleteSummary(roots, permanent: true),
+            actor: currentActor
+        )
+        for item in pendingDelete {
+            modelContext.delete(item)
+        }
+        pendingDelete = []
+    }
+
+    /// The chosen items that are not inside another chosen item. A child of a chosen item is captured through its parent.
+    private var pendingRoots: [WorkItem] {
+        let chosen = Set(pendingDelete.map(\.id))
+        return pendingDelete.filter { item in
+            var ancestor = item.parent
+            while let current = ancestor {
+                if chosen.contains(current.id) { return false }
+                ancestor = current.parent
+            }
+            return true
+        }
+    }
+
+    private var currentActor: String {
+        AuthSession.shared.current?.username ?? "Unknown"
+    }
+
+    private func deleteSummary(_ roots: [WorkItem], permanent: Bool) -> String {
+        let verb = permanent ? "Permanently deleted" : "Deleted"
+        if roots.count == 1, let only = roots.first {
+            return "\(verb) \(only.itemKey) \(only.summary)"
+        }
+        return "\(verb) \(roots.count) work items"
+    }
+
+    private var deleteTitle: String {
+        pendingDelete.count == 1 ? "Delete \(pendingDelete[0].itemKey)?" : "Delete \(pendingDelete.count) work items?"
+    }
+
+    private var permanentDeleteTitle: String {
+        pendingDelete.count == 1
+            ? "Delete \(pendingDelete[0].itemKey) permanently?"
+            : "Delete \(pendingDelete.count) work items permanently?"
+    }
+
+    /// Names the item (or items) and counts what is removed with them: child items (recursively), comments,
+    /// activity entries, links, and work log entries. Counts come from the model relationships.
+    private func deleteMessage(permanent: Bool) -> String {
+        var removed: [WorkItem] = []
+        var seen = Set<UUID>()
+        func collect(_ item: WorkItem) {
+            guard seen.insert(item.id).inserted else { return }
+            removed.append(item)
+            item.children.forEach(collect)
+        }
+        pendingDelete.forEach(collect)
+
+        let childCount = removed.count - pendingDelete.count
+        let commentCount = removed.reduce(0) { $0 + $1.comments.count }
+        let activityCount = removed.reduce(0) { $0 + $1.activityLogs.count }
+        let linkCount = Set(removed.flatMap { $0.outgoingLinks + $0.incomingLinks }.map(\.id)).count
+        let workLogCount = removed.reduce(0) { $0 + $1.workLogs.count }
+
+        let lead: String
+        if let only = pendingDelete.first, pendingDelete.count == 1 {
+            lead = "\(only.itemKey) \(only.summary) will be deleted."
+        } else {
+            lead = "\(pendingDelete.count) work items will be deleted."
+        }
+        let counts = [
+            countText(childCount, "child item", "child items"),
+            countText(commentCount, "comment", "comments"),
+            countText(activityCount, "activity entry", "activity entries"),
+            countText(linkCount, "link", "links"),
+            countText(workLogCount, "work log entry", "work log entries"),
+        ]
+        let removedText = "Deleting them also deletes \(counts.joined(separator: ", "))."
+        if permanent {
+            return "\(lead) \(removedText) This cannot be undone. Change History records that it happened, but it cannot restore the items."
+        }
+        return "\(lead) \(removedText) You can undo this from Change History."
+    }
+
+    private func countText(_ count: Int, _ singular: String, _ plural: String) -> String {
+        "\(count) \(count == 1 ? singular : plural)"
     }
 }
 
 /// How the Backlog orders its items. ID is the default.
 enum BacklogSort: String, CaseIterable, Identifiable {
-    case id, priority, type, newest, updated, title, assignee, dueDate
+    case id, priority, severity, type, newest, updated, title, assignee, dueDate
 
     var id: String { rawValue }
 
@@ -417,6 +570,7 @@ enum BacklogSort: String, CaseIterable, Identifiable {
         switch self {
         case .id: "Sort by ID"
         case .priority: "Sort by Priority"
+        case .severity: "Sort by Severity"
         case .type: "Sort by Type"
         case .newest: "Newest First"
         case .updated: "Recently Updated"
@@ -427,7 +581,7 @@ enum BacklogSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// One section of the Backlog: a sprint, or the items with no sprint.
+/// One section of the Backlog: a sprint, or the items with no sprint (labelled "Backlog").
 struct BacklogGroup: Identifiable {
     let id: String
     let title: String
