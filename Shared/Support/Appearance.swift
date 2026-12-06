@@ -265,8 +265,13 @@ final class AppearanceStore {
         palettes = loaded
     }
 
+    /// Used only if the default table ever lacks a mode. Matches the Light palette.
+    private static let lastResortPalette = ThemePalette(
+        background: RGBColor(hex: 0xFFF7EE), surface: RGBColor(hex: 0xFFEBD8), fill: RGBColor(hex: 0xF8D5AE),
+        text: RGBColor(hex: 0x3A220F), accent: RGBColor(hex: 0xD9702A))
+
     func palette(for mode: AppearanceMode) -> ThemePalette {
-        palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.defaultPalettes[.light]!
+        palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.lastResortPalette
     }
 
     func update(_ role: ColorRole, to color: RGBColor, in mode: AppearanceMode) {

@@ -1,11 +1,13 @@
 import Foundation
 import SwiftData
+import OSLog
 
 /// Tracks the projects each account opened most recently. The list is stored on the account,
 /// so every user sees their own recents.
 @MainActor
 enum ProjectRecents {
     static let limit = 3
+    private static let log = Logger(subsystem: "org.kyjue", category: "recents")
 
     /// Moves `project` to the front of the account's recent list and saves it.
     static func record(_ project: Project, for user: AppUser?, context: ModelContext) {
@@ -13,7 +15,11 @@ enum ProjectRecents {
         let id = project.id.uuidString
         let updated = [id] + user.recentProjectIDs.filter { $0 != id }
         user.recentProjectIDs = Array(updated.prefix(limit))
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            log.error("Saving recent projects failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Resolves the stored IDs to projects, newest first. IDs whose project was deleted are skipped.
