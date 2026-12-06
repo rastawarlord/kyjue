@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import OSLog
 
 enum TimelineScale: String, CaseIterable, Identifiable {
     case weeks, months
@@ -78,25 +79,32 @@ struct TimelineView: View {
     @State private var selectedID: UUID?
     @State private var showingDependencySheet = false
     @State private var dependencyDirection: DependencyDirection = .selectedBlocks
+    /// Asked once per account on first use (see onAppear). The answer is saved on AppUser and changed in Settings > General.
+    @State private var showingOBEQuestion = false
+
+    /// The account that is signed in. Its saved answer decides whether OBE and Canceled items show.
+    private var signedInUser: AppUser? { AuthSession.shared.current }
+    /// True only when this account answered Yes. WorkItem.isVisible still limits it to the current (active) sprint.
+    private var showingOBE: Bool { signedInUser?.showOBEAndCanceledOnTimeline == true }
 
     private let rowHeight: CGFloat = 36
     private let labelWidth: CGFloat = 260
     private let rulerHeight: CGFloat = 28
 
     private var scheduled: [WorkItem] {
-        project.items
+        WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE)
             .filter { $0.targetStart != nil && $0.targetEnd != nil }
             .sorted { ($0.targetStart ?? .distantPast) < ($1.targetStart ?? .distantPast) }
     }
 
     private var unscheduled: [WorkItem] {
-        project.items
+        WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE)
             .filter { $0.targetStart == nil || $0.targetEnd == nil }
             .sorted { $0.numericId < $1.numericId }
     }
 
     private var selected: WorkItem? {
-        project.items.first { $0.id == selectedID }
+        WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE).first { $0.id == selectedID }
     }
 
     private var programs: [ProgramIncrement] {
@@ -169,6 +177,14 @@ struct TimelineView: View {
             if let selected {
                 AddDependencySheet(anchor: selected, project: project, direction: dependencyDirection)
             }
+        }
+        .alert("Show OBE and Canceled items on the Timeline for the current sprint?", isPresented: $showingOBEQuestion) {
+            Button("Yes") { recordOBEAnswer(true) }
+            Button("No", role: .cancel) { recordOBEAnswer(false) }
+        }
+        .onAppear {
+            // Ask only once per account. A nil answer means the question has not been answered yet.
+            if signedInUser?.showOBEAndCanceledOnTimeline == nil { showingOBEQuestion = true }
         }
     }
 
@@ -404,24 +420,40 @@ struct TimelineView: View {
             : (item.status == .done ? 1 : 0)
         let tint = item.status.tint
         let barHeight = rowHeight - 12
+        // OBE and Canceled bars match the board card: muted fill, dashed border, status tag, slightly faded.
+        let isClosed = item.status == .obe || item.status == .canceled
 
         return ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 6)
-                .fill(tint.opacity(0.28))
-            AnimatedProgressFill(width: width, fraction: progress, tint: tint, reduceMotion: reduceMotion)
+                .fill(isClosed ? Color.appCardBackground.opacity(0.45) : tint.opacity(0.28))
+            if !isClosed {
+                AnimatedProgressFill(width: width, fraction: progress, tint: tint, reduceMotion: reduceMotion)
+            }
             HStack(spacing: 4) {
                 if blocked {
                     Image(systemName: "lock.fill")
+                }
+                if isClosed {
+                    Text(item.status.description)
+                        .font(Appearance.base(.caption2).bold())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .overlay(Capsule().strokeBorder(KyjuePalette.slate, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
                 }
                 Text(item.summary)
                     .lineLimit(1)
             }
             .font(Appearance.base(.caption))
-            .foregroundStyle(.white)
+            .foregroundStyle(isClosed ? Appearance.text.opacity(0.7) : .white)
             .padding(.horizontal, 6)
         }
         .frame(width: width, height: barHeight)
+        .opacity(isClosed ? 0.7 : 1)
         .overlay {
+            if isClosed {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(KyjuePalette.slate, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+            }
             RoundedRectangle(cornerRadius: 6)
                 .stroke(conflict ? Color.red : Color.clear, lineWidth: 2)
         }
@@ -563,6 +595,17 @@ struct TimelineView: View {
     private func describeDate(_ date: Date?) -> String {
         date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "None"
     }
+
+    /// Saves the first-use answer on the signed-in account. The same setting is changed in Settings > General.
+    private func recordOBEAnswer(_ show: Bool) {
+        guard let user = signedInUser else { return }
+        user.showOBEAndCanceledOnTimeline = show
+        do {
+            try modelContext.save()
+        } catch {
+            Logger(subsystem: "org.kyjue", category: "timeline").error("Saving the Timeline OBE choice failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
 }
 
 /// Picks the other item for a new "blocks" dependency.
@@ -578,7 +621,7 @@ struct AddDependencySheet: View {
     @State private var errorMessage: String?
 
     private var candidates: [WorkItem] {
-        project.items
+        WorkItem.visible(project.items)
             .filter { $0.id != anchor.id }
             .sorted { $0.numericId < $1.numericId }
     }

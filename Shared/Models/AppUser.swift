@@ -41,6 +41,8 @@ final class AppUser {
     var cardLayoutJSON: String = ""
     /// Rotation lock on iPad: "automatic", "portrait", or "landscape" (see OrientationLock). Empty or unknown means automatic.
     var orientationLock: String = "automatic"
+    /// Whether the Timeline shows OBE and Canceled items for the current sprint. nil means the question has not been answered yet (see TimelineView).
+    var showOBEAndCanceledOnTimeline: Bool? = nil
 
     init(username: String, displayName: String, role: AccountRole, passwordHash: Data, salt: Data, iterations: Int) {
         self.username = username

@@ -76,6 +76,8 @@ struct KanbanBoardView: View {
     }
     @State private var onlyMine = false
     @State private var recentOnly = false
+    /// Shows OBE and Canceled items, but only those on the current (active) sprint (owner decision, 2026-12-06).
+    @State private var showOBEAndCanceled = false
     @State private var burndownSprint: Sprint?
     @State private var showingCustomFields = false
     @State private var collapsedLanes: Set<String> = []
@@ -92,6 +94,12 @@ struct KanbanBoardView: View {
     @State private var liftedCardID: UUID?
 
     private let columns: [WorkItemStatus] = [.todo, .blocked, .inProgress, .review, .done]
+    /// Extra columns for OBE and Canceled cards. Shown only while "Show OBE and Canceled" applies.
+    private let closedColumns: [WorkItemStatus] = [.obe, .canceled]
+    /// The chip applies only when there is a current (active) sprint. Without one, it is hidden and has no effect.
+    private var hasActiveSprint: Bool { SprintService.activeSprint(in: project) != nil }
+    private var showingOBE: Bool { showOBEAndCanceled && hasActiveSprint }
+    private var boardColumns: [WorkItemStatus] { showingOBE ? columns + closedColumns : columns }
     /// Work-in-progress limits per column. Columns over their limit are flagged.
     private let wipLimits: [WorkItemStatus: Int] = [.inProgress: 3]
     /// Lane titles sit in the lane header row, so the columns start at the left edge.
@@ -104,14 +112,14 @@ struct KanbanBoardView: View {
 
     /// Recomputed on every render, so a change in Settings → Board takes effect at once.
     private var columnWidth: CGFloat {
-        max(widthStyle.minColumnWidth, availableWidth / CGFloat(max(columns.count, 1)))
+        max(widthStyle.minColumnWidth, availableWidth / CGFloat(max(boardColumns.count, 1)))
     }
 
     // MARK: - Data
 
     private var visibleItems: [WorkItem] {
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
-        return project.items.filter { item in
+        return WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE).filter { item in
             (!onlyMine || item.assignee.trimmed == WorkItemService.currentUser)
                 && (!recentOnly || item.updatedAt >= weekAgo)
         }
@@ -160,7 +168,7 @@ struct KanbanBoardView: View {
         }
     }
 
-    private var openCount: Int { project.items.filter { $0.status.isOpen }.count }
+    private var openCount: Int { WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE).filter { $0.status.isOpen }.count }
 
     // MARK: - Body
 
@@ -182,7 +190,7 @@ struct KanbanBoardView: View {
                     }
                     if lanes.isEmpty {
                         ContentUnavailableView("No work items", systemImage: "tray", description: Text("Create an item with the + button, or change the filters."))
-                            .frame(width: laneTitleWidth + columnWidth * CGFloat(columns.count))
+                            .frame(width: laneTitleWidth + columnWidth * CGFloat(boardColumns.count))
                             .padding(.top, 60)
                     }
                 }
@@ -387,7 +395,7 @@ struct KanbanBoardView: View {
         VStack(spacing: 0) {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(project.name) · \(project.items.count) work items · \(openCount) open")
+                Text("\(project.name) · \(WorkItem.visible(project.items, showingOBEAndCanceled: showingOBE).count) work items · \(openCount) open")
                     .font(Appearance.base(.callout))
                     .foregroundStyle(.secondary)
             }
@@ -454,11 +462,17 @@ struct KanbanBoardView: View {
 
     @ViewBuilder
     private var quickFilters: some View {
-        #if os(iOS)
-        if isPhone { phoneFilters } else { desktopFilters }
-        #else
-        desktopFilters
-        #endif
+        Group {
+            #if os(iOS)
+            if isPhone { phoneFilters } else { desktopFilters }
+            #else
+            desktopFilters
+            #endif
+        }
+        // With no active sprint the chip is hidden, so turn its state off to avoid a hidden filter when a sprint starts.
+        .onChange(of: hasActiveSprint) { _, active in
+            if !active { showOBEAndCanceled = false }
+        }
     }
 
     /// Phone filters: short chips in one scrolling row. Less-used actions sit behind the ••• menu.
@@ -468,6 +482,9 @@ struct KanbanBoardView: View {
                 HStack(spacing: 8) {
                     filterChip("Mine", isOn: $onlyMine)
                     filterChip("Recent", isOn: $recentOnly)
+                    if hasActiveSprint {
+                        filterChip("Show OBE and Canceled", isOn: $showOBEAndCanceled)
+                    }
                 }
                 .padding(.vertical, 2)
             }
@@ -501,6 +518,9 @@ struct KanbanBoardView: View {
                 .foregroundStyle(.secondary)
             filterChip("Only my items", isOn: $onlyMine)
             filterChip("Recently updated", isOn: $recentOnly)
+            if hasActiveSprint {
+                filterChip("Show OBE and Canceled", isOn: $showOBEAndCanceled)
+            }
             Spacer()
             Button("Custom Fields") { showingCustomFields = true }
                 .controlSize(.small)
@@ -535,7 +555,7 @@ struct KanbanBoardView: View {
 
     private var columnHeaderRow: some View {
         HStack(spacing: 0) {
-            ForEach(columns) { status in
+            ForEach(boardColumns) { status in
                 columnHeader(status)
             }
         }
@@ -582,7 +602,7 @@ struct KanbanBoardView: View {
             if !collapsed {
                 HStack(alignment: .top, spacing: 0) {
                     Color.clear.frame(width: laneTitleWidth)
-                    ForEach(columns) { status in
+                    ForEach(boardColumns) { status in
                         cell(lane: lane, status: status)
                     }
                 }

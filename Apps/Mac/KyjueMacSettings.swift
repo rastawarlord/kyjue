@@ -92,6 +92,25 @@ struct KyjueMacSettings: View {
             } header: {
                 Text("Home")
             }
+            Section {
+                if let actor {
+                    Toggle("Show OBE and Canceled items on the Timeline", isOn: Binding(
+                        get: { actor.showOBEAndCanceledOnTimeline == true },
+                        set: { newValue in
+                            actor.showOBEAndCanceledOnTimeline = newValue
+                            saveWorkflowChange()
+                        }
+                    ))
+                    Text("You are asked once on first use of the Timeline. When on, OBE and Canceled items show for the current sprint, dashed like the board. This is saved to your account.")
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Sign in to change this setting.")
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Timeline")
+            }
             AboutSettingsSection()
         }
         .formStyle(.grouped)

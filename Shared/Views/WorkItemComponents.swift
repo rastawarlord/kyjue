@@ -61,6 +61,9 @@ struct BacklogColumnHeader: View {
 struct WorkItemRow: View {
     let item: WorkItem
 
+    /// OBE and Canceled rows are muted and dashed, matching the Kanban card.
+    private var isClosed: Bool { item.status == .obe || item.status == .canceled }
+
     private var assigneeText: String {
         let name = item.assignee.trimmed
         return name.isEmpty ? "Unassigned" : name
@@ -96,6 +99,13 @@ struct WorkItemRow: View {
                 .frame(width: BacklogColumn.assignee, alignment: .leading)
         }
         .padding(.vertical, 3)
+        .opacity(isClosed ? 0.6 : 1)
+        .overlay {
+            if isClosed {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(KyjuePalette.slate, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            }
+        }
     }
 }
 
@@ -132,6 +142,9 @@ struct BoardCard: View {
         return letters.isEmpty ? "–" : String(letters).uppercased()
     }
 
+    /// OBE and Canceled cards look different (muted fill, dashed border, status tag) so they are never read as open work.
+    private var isClosed: Bool { item.status == .obe || item.status == .canceled }
+
     var body: some View {
         HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 2)
@@ -158,6 +171,15 @@ struct BoardCard: View {
                             .accessibilityLabel("Acceptance criteria missing")
                             .accessibilityHint("AC means acceptance criteria. Open the ticket to add them.")
                     }
+                    if isClosed {
+                        Text(item.status.description)
+                            .font(Appearance.base(.caption2).bold())
+                            .foregroundStyle(KyjuePalette.slate)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .overlay(Capsule().strokeBorder(KyjuePalette.slate, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+                            .accessibilityLabel("Status: \(item.status.description)")
+                    }
                     if item.status == .done {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(KyjuePalette.green)
@@ -167,7 +189,7 @@ struct BoardCard: View {
 
                 Text(item.summary)
                     .font(Appearance.base(.subheadline))
-                    .foregroundStyle(item.status == .done ? Appearance.text.opacity(0.6) : Appearance.text)
+                    .foregroundStyle((item.status == .done || isClosed) ? Appearance.text.opacity(0.6) : Appearance.text)
                     .strikethrough(item.status == .done)
                     .multilineTextAlignment(.leading)
                     .lineLimit(3)
@@ -188,12 +210,19 @@ struct BoardCard: View {
             .padding(10)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(isClosed ? 0.7 : 1)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.appCardBackground)
-                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                .fill(isClosed ? Color.appCardBackground.opacity(0.45) : Color.appCardBackground)
+                .shadow(color: .black.opacity(isClosed ? 0 : 0.08), radius: 3, y: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            if isClosed {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(KyjuePalette.slate, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+            }
+        }
     }
 }
 
