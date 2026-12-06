@@ -72,22 +72,22 @@ enum BackupService {
     ///   Otherwise it is added as "<name> (restored)".
     /// - App settings are written back when the backup has them and `restoreSettings` is on. They replace the
     ///   current values, which are saved first as one undoable Change History entry.
-    /// - Accounts are never restored. The report lists the ones that are missing here.
+    /// - Accounts are never created. An account in the backup that exists here (same username) gets the backup's
+    ///   Timeline OBE answer when the backup has one. The report lists the backup accounts that do not exist here.
+    /// - Archived items (and OBE or Canceled items restored as archived) whose retention has already expired are
+    ///   skipped and counted in the report, so they are never purged the moment they come back.
     static func restore(
         from url: URL,
         options: RestoreOptions,
         context: ModelContext,
         defaults: UserDefaults = .standard,
-        reloadAppearance: Bool = true
+        reloadAppearance: Bool = true,
+        now: Date = .now
     ) throws -> RestoreReport {
         try AdminService.requireAdministrator()
         let document = try load(url)
 
         var report = RestoreReport()
-        // Archived and OBE or Canceled items follow the choice made in RestoreArchivedSheet. Other items are unchanged.
-        let affectedTotal = archivedAndClosedCount(inDocument: document).total
-        report.restoredAsArchived = options.archivedAndClosedItems == .restoreAsArchived ? affectedTotal : 0
-        report.skippedArchivedOrClosed = options.archivedAndClosedItems == .skip ? affectedTotal : 0
         var projectIDMap: [String: String] = [:]
         let existingKeys = Set(try context.fetch(FetchDescriptor<Project>()).map(\.key))
 
@@ -96,7 +96,14 @@ enum BackupService {
                 let keyIsFree = !existingKeys.contains(backup.key)
                 let keepName = options.keepOriginalNames && keyIsFree
                 let name = keepName ? backup.name : "\(backup.name) (restored)"
-                let project = try restoreProject(backup, name: name, context: context, archivedAndClosed: options.archivedAndClosedItems)
+                let project = try restoreProject(
+                    backup,
+                    name: name,
+                    context: context,
+                    archivedAndClosed: options.archivedAndClosedItems,
+                    now: now,
+                    report: &report
+                )
                 projectIDMap[backup.id.uuidString] = project.id.uuidString
                 report.projects.append(name)
                 if !keepName { report.copies.append(name) }
@@ -118,10 +125,21 @@ enum BackupService {
                 report.settingsRestored = true
             }
 
-            let existingUsers = Set(try context.fetch(FetchDescriptor<AppUser>()).map(\.username))
+            // Accounts are never created. An existing account with the same username takes the backup's Timeline answer.
+            // A nil answer in the backup means "not answered", so the account's current answer is left alone.
+            let accountsByName = Dictionary(
+                try context.fetch(FetchDescriptor<AppUser>()).map { ($0.username, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            for userBackup in document.users {
+                guard let account = accountsByName[userBackup.username],
+                      let answer = userBackup.showOBEAndCanceledOnTimeline else { continue }
+                account.showOBEAndCanceledOnTimeline = answer
+                report.timelineAnswersApplied += 1
+            }
             report.accountsNotRestored = document.users
                 .map(\.username)
-                .filter { !existingUsers.contains($0) }
+                .filter { accountsByName[$0] == nil }
 
             try context.save()
         } catch {
@@ -161,7 +179,9 @@ enum BackupService {
         _ backup: ProjectBackup,
         name: String,
         context: ModelContext,
-        archivedAndClosed choice: ArchivedAndClosedChoice
+        archivedAndClosed choice: ArchivedAndClosedChoice,
+        now: Date,
+        report: inout RestoreReport
     ) throws -> Project {
         let project = Project(name: name, key: backup.key, category: backup.category, lead: backup.lead, projectDescription: backup.description)
         project.createdAt = backup.createdAt
@@ -183,6 +203,7 @@ enum BackupService {
             sprint.endDate = sprintBackup.endDate
             sprint.goal = sprintBackup.goal
             sprint.state = SprintState(rawValue: sprintBackup.state) ?? .future
+            sprint.closedAt = sprintBackup.closedAt
             sprint.project = project
             if let programID = sprintBackup.programID { sprint.program = programsByID[programID] }
             context.insert(sprint)
@@ -195,7 +216,16 @@ enum BackupService {
             // Numbers are reserved even for skipped items, so no later item reuses one.
             highest = max(highest, itemBackup.numericId)
             let affected = itemBackup.isArchivedOrClosed
-            if affected && choice == .skip { continue }
+            if affected && choice == .skip {
+                report.skippedArchivedOrClosed += 1
+                continue
+            }
+            // Restored as archived, so the retention rule would apply at once. An expired item is skipped instead.
+            if affected && isExpired(itemBackup, in: backup, now: now) {
+                report.skippedExpired += 1
+                continue
+            }
+            if affected { report.restoredAsArchived += 1 }
             let item = WorkItem(
                 itemKey: itemBackup.itemKey,
                 numericId: itemBackup.numericId,
@@ -261,6 +291,25 @@ enum BackupService {
 
         project.nextItemNumber = max(backup.nextItemNumber ?? 1, highest + 1)
         return project
+    }
+
+    /// True when a backed-up item's retention has already run out. Uses ArchiveRetentionRules for the date.
+    /// The sprint's close date is `closedAt`; a backup without it falls back to the sprint's `endDate`.
+    private static func isExpired(_ item: ItemBackup, in backup: ProjectBackup, now: Date) -> Bool {
+        let sprint: SprintBackup?
+        if let sprintID = item.sprintID, let found = backup.sprints.first(where: { $0.id == sprintID }) {
+            sprint = found
+        } else if let sprintName = item.sprintName {
+            sprint = backup.sprints.first { $0.name == sprintName }
+        } else {
+            sprint = nil
+        }
+        guard let sprint else { return false }
+        let piEnd = sprint.programID.flatMap { programID in backup.programIncrements.first { $0.id == programID }?.endDate }
+        guard let expiry = ArchiveRetentionRules.expiryDate(sprintEnd: sprint.closedAt ?? sprint.endDate, piEnd: piEnd) else {
+            return false
+        }
+        return now >= expiry
     }
 
     private static func applyTypeFields(_ fields: [String: String], to item: WorkItem) {
@@ -348,6 +397,10 @@ struct RestoreReport: Equatable, Sendable {
     var restoredAsArchived = 0
     /// Archived and OBE or Canceled items left out because the user chose Skip.
     var skippedArchivedOrClosed = 0
+    /// Archived and OBE or Canceled items left out because their retention had already expired.
+    var skippedExpired = 0
+    /// Existing accounts (same username) that received the Timeline answer from the backup.
+    var timelineAnswersApplied = 0
 
     var summary: String {
         var lines: [String] = []
@@ -355,7 +408,13 @@ struct RestoreReport: Equatable, Sendable {
         if !copies.isEmpty { lines.append("Added as copies because the key was already in use: \(copies.joined(separator: ", ")).") }
         if restoredAsArchived > 0 { lines.append("Archived or closed items restored as archived (hidden): \(restoredAsArchived).") }
         if skippedArchivedOrClosed > 0 { lines.append("Archived or closed items skipped: \(skippedArchivedOrClosed).") }
+        if skippedExpired > 0 {
+            lines.append("Archived items skipped because their retention had expired: \(skippedExpired). They were not restored, so they were not deleted.")
+        }
         lines.append(settingsRestored ? "App settings were restored." : "App settings were not restored.")
+        if timelineAnswersApplied > 0 {
+            lines.append("Timeline answers applied to existing accounts with the same username: \(timelineAnswersApplied).")
+        }
         if !accountsNotRestored.isEmpty {
             lines.append("Accounts not restored (passwords are never in a backup). Create them again in Settings → Users: \(accountsNotRestored.joined(separator: ", ")).")
         }
@@ -449,6 +508,8 @@ struct SprintBackup: Codable {
     let state: String
     /// Version 2 and later.
     let programID: UUID?
+    /// Absent in older backups and nil for a sprint that was never closed. Expiry falls back to `endDate` when nil.
+    let closedAt: Date?
 
     init(_ sprint: Sprint) {
         id = sprint.id
@@ -458,6 +519,7 @@ struct SprintBackup: Codable {
         endDate = sprint.endDate
         state = sprint.state.rawValue
         programID = sprint.program?.id
+        closedAt = sprint.closedAt
     }
 }
 
@@ -617,7 +679,7 @@ struct UserBackup: Codable {
     let createdAt: Date
     let logoAnimationEnabled: Bool?
     /// Version 3 and later. The account's answer to the Timeline question about OBE and Canceled items.
-    /// nil means not answered yet. Stored for reference; restore does not apply it.
+    /// nil means not answered yet. Restore applies a non-nil answer to the existing account with the same username.
     let showOBEAndCanceledOnTimeline: Bool?
 
     init(_ user: AppUser) {

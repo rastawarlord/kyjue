@@ -201,7 +201,7 @@ struct AdminPanelView: View {
         } header: {
             Text("Restore")
         } footer: {
-            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Existing projects, items, and accounts are not changed or deleted. Restoring app settings replaces the current ones; the current values are saved in Change History, so the replacement can be undone there. Accounts are not restored, because passwords are never in a backup.")
+            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Existing projects and items are not changed or deleted. Existing accounts get the backup’s Timeline answer when it has one. Restoring app settings replaces the current ones; the current values are saved in Change History, so the replacement can be undone there. Accounts are not restored, because passwords are never in a backup.")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

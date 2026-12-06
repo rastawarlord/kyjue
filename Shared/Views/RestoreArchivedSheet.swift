@@ -30,14 +30,15 @@ struct RestoreArchivedSheet: View {
                 }
                 Section("Cons") {
                     Text("They add to the list and sprint counts unless they are hidden.")
-                    Text("An archived item past its expiry date is permanently deleted the next time the Administrator panel opens.")
+                    Text("Archived items past their expiry date are skipped. They are not restored, so they are not deleted at once. The restore summary shows how many were skipped.")
+                    Text("Restored archived items that have not expired are permanently deleted when their expiry date passes. The check runs when the Mac app starts and when the Administrator panel opens.")
                 }
                 Section {
                     Button("Restore as archived") { choose(.restoreAsArchived) }
                         .keyboardShortcut(.defaultAction)
                     Button("Skip them") { choose(.skip) }
                 } footer: {
-                    Text("Restore as archived is the default. Skip them leaves these items out of the restore. Cancel restores nothing.")
+                    Text("Restore as archived is the default. Skip them leaves these items out of the restore. Expired items are skipped with either choice. Cancel restores nothing.")
                 }
             }
             .navigationTitle("Restore archived and closed items?")
