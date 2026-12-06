@@ -175,10 +175,11 @@ struct HomeDashboardView: View {
     private func rowView(_ row: HomeRow, rowIndex: Int, width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
         let gap: CGFloat = 16
         let cardsSpace = max(width - gap * CGFloat(max(row.cards.count - 1, 0)), 1)
-        return HStack(spacing: 0) {
+        // Top-aligned so every card in a row starts on the same line, whatever its content height.
+        return HStack(alignment: .top, spacing: 0) {
             ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, slot in
                 cardView(slot.id, scale: scale)
-                    .frame(width: cardsSpace * CGFloat(slot.width), height: height)
+                    .frame(width: cardsSpace * CGFloat(slot.width), height: height, alignment: .top)
                 if index < row.cards.count - 1 {
                     HomeDivider(isColumn: true) { amount in
                         dragColumns(row: rowIndex, divider: index, span: cardsSpace, amount: amount, ending: false)
