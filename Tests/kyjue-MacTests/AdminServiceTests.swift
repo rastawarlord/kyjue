@@ -5,15 +5,29 @@ import SwiftData
 @MainActor
 final class AdminServiceTests: XCTestCase {
     private var folder: URL!
+    /// Test-only password, the same literal the other tests use. Never a real credential.
+    private static let testPassword = "long-enough-pass"
 
     override func setUpWithError() throws {
         folder = try TestSupport.makeTemporaryFolder()
         AdminService.rootOverride = folder
+        // XCTest runs setUp on the main thread, so the main-actor sign-in is safe here.
+        try MainActor.assumeIsolated { try Self.signInTestAdministrator() }
     }
 
     override func tearDownWithError() throws {
+        MainActor.assumeIsolated { AuthSession.shared.signOut() }
+        UserDefaults.standard.removeObject(forKey: "kyjue.currentUser")
         AdminService.rootOverride = nil
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// AdminService requires a signed-in administrator, so sign one in through AuthService.
+    @MainActor
+    private static func signInTestAdministrator() throws {
+        let context = try TestSupport.makeContext()
+        let admin = try AuthService.createAccount(username: "owner", displayName: "Owner", role: .administrator, secret: testPassword, confirmation: testPassword, by: nil, context: context)
+        AuthSession.shared.begin(admin)
     }
 
     // MARK: - CSV escaping (RFC 4180)

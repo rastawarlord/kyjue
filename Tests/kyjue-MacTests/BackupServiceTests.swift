@@ -6,16 +6,30 @@ import SwiftData
 final class BackupServiceTests: XCTestCase {
     private var folder: URL!
     private var defaults: UserDefaults!
+    /// Test-only password, the same literal the other tests use. Never a real credential.
+    private static let testPassword = "long-enough-pass"
 
     override func setUpWithError() throws {
         folder = try TestSupport.makeTemporaryFolder()
         AdminService.rootOverride = folder
         defaults = TestSupport.makeDefaults()
+        // XCTest runs setUp on the main thread, so the main-actor sign-in is safe here.
+        try MainActor.assumeIsolated { try Self.signInTestAdministrator() }
     }
 
     override func tearDownWithError() throws {
+        MainActor.assumeIsolated { AuthSession.shared.signOut() }
+        UserDefaults.standard.removeObject(forKey: "kyjue.currentUser")
         AdminService.rootOverride = nil
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// BackupService requires a signed-in administrator, so sign one in through AuthService.
+    @MainActor
+    private static func signInTestAdministrator() throws {
+        let context = try TestSupport.makeContext()
+        let admin = try AuthService.createAccount(username: "owner", displayName: "Owner", role: .administrator, secret: testPassword, confirmation: testPassword, by: nil, context: context)
+        AuthSession.shared.begin(admin)
     }
 
     // MARK: - Round trip
@@ -61,8 +75,11 @@ final class BackupServiceTests: XCTestCase {
         let target = try TestSupport.makeContext()
         _ = try BackupService.restore(from: url, options: RestoreOptions(), context: target, defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         let restored = try XCTUnwrap(target.fetch(FetchDescriptor<Project>()).first)
+        let restoredKeys = Set(restored.items.map(\.itemKey))
         let next = WorkItemService.createItem(in: restored, type: .task, summary: "Three", context: target)
-        XCTAssertEqual(next.itemKey, "ALP-3")
+        XCTAssertEqual(next.numericId, 3, "The restored counter continues after the highest restored number.")
+        XCTAssertEqual(next.itemKey.count, Project.itemKeyLength, "New keys are four characters.")
+        XCTAssertFalse(restoredKeys.contains(next.itemKey), "A new item never reuses a key from the restored items.")
     }
 
     // MARK: - Restore modes

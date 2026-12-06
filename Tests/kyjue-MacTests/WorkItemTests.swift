@@ -15,13 +15,17 @@ final class WorkItemTests: XCTestCase {
 
     // MARK: - Creation and numbering
 
-    func testNewItemsGetSequentialKeysFromTheProjectCounter() throws {
+    func testNewItemsGetSequentialNumbersAndFourCharacterKeysFromTheAgreedAlphabet() throws {
         let (context, project) = try makeFixture()
         let first = WorkItemService.createItem(in: project, type: .task, summary: "First", context: context)
         let second = WorkItemService.createItem(in: project, type: .bug, summary: "Second", context: context)
-        XCTAssertEqual(first.itemKey, "ALP-1")
-        XCTAssertEqual(second.itemKey, "ALP-2")
+        XCTAssertEqual(first.numericId, 1)
         XCTAssertEqual(second.numericId, 2)
+        for key in [first.itemKey, second.itemKey] {
+            XCTAssertEqual(key.count, Project.itemKeyLength, "Item keys are exactly \(Project.itemKeyLength) characters.")
+            XCTAssertTrue(key.allSatisfy { Project.itemKeyAlphabet.contains($0) }, "Item keys use only A-Z, a-z and 0-9.")
+        }
+        XCTAssertNotEqual(first.itemKey, second.itemKey, "Two items never share a key.")
     }
 
     func testCreatingAnItemRecordsACreatedEntryInTheActivityLog() throws {
@@ -66,13 +70,17 @@ final class WorkItemTests: XCTestCase {
 
     // MARK: - Status and Done gating
 
-    func testMovingAStoryToDoneIsRefusedUntilAcceptanceCriteriaExist() throws {
+    func testMovingAStoryToDoneIsRefusedUntilAcceptanceCriteriaAndCloseStatementExist() throws {
         let (context, project) = try makeFixture()
         let story = WorkItemService.createItem(in: project, type: .story, summary: "Story", context: context)
         XCTAssertFalse(WorkItemService.changeStatus(of: story, to: .done, context: context))
         XCTAssertEqual(story.status, .todo, "A refused move must change nothing.")
 
         WorkItemService.change(story, \.acceptanceCriteria, to: "Given a user, when they log in, then they see the dashboard", field: "Acceptance criteria", context: context)
+        XCTAssertFalse(WorkItemService.changeStatus(of: story, to: .done, context: context), "Done also needs a close statement.")
+        XCTAssertEqual(story.status, .todo)
+
+        XCTAssertTrue(WorkItemService.setCloseStatement("Dashboard shipped and checked", of: story, context: context))
         XCTAssertTrue(WorkItemService.changeStatus(of: story, to: .done, context: context))
         XCTAssertEqual(story.status, .done)
         XCTAssertEqual(story.resolution, .done)
@@ -82,7 +90,9 @@ final class WorkItemTests: XCTestCase {
     func testReopeningAnItemClearsResolutionAndDate() throws {
         let (context, project) = try makeFixture()
         let task = WorkItemService.createItem(in: project, type: .task, summary: "Task", context: context)
-        WorkItemService.changeStatus(of: task, to: .done, context: context)
+        XCTAssertTrue(WorkItemService.setCloseStatement("Shipped", of: task, context: context))
+        XCTAssertTrue(WorkItemService.changeStatus(of: task, to: .done, context: context))
+        XCTAssertNotNil(task.resolutionDate, "Done sets the resolution date before it is cleared.")
         WorkItemService.changeStatus(of: task, to: .inProgress, context: context)
         XCTAssertEqual(task.resolution, .none)
         XCTAssertNil(task.resolutionDate)
@@ -100,13 +110,14 @@ final class WorkItemTests: XCTestCase {
         let (context, project) = try makeFixture()
         project.requiresChangeRequestApproval = true
         let change = WorkItemService.createItem(in: project, type: .changeRequest, summary: "Change", context: context)
-        XCTAssertEqual(WorkItemRules.missingForDone(change), ["Approver", "Approval"])
+        XCTAssertEqual(WorkItemRules.missingForDone(change), ["Close statement", "Approver", "Approval"])
         XCTAssertFalse(WorkItemService.changeStatus(of: change, to: .done, context: context))
     }
 
     func testChangeRequestNeedsNoApprovalWhenProjectDoesNotRequireIt() throws {
         let (context, project) = try makeFixture()
         let change = WorkItemService.createItem(in: project, type: .changeRequest, summary: "Change", context: context)
+        XCTAssertTrue(WorkItemService.setCloseStatement("Change applied", of: change, context: context))
         XCTAssertTrue(WorkItemService.changeStatus(of: change, to: .done, context: context))
     }
 
@@ -170,27 +181,29 @@ final class WorkItemTests: XCTestCase {
         XCTAssertTrue(WorkItemRules.missingForCreate(type: .story, acceptanceCriteria: "Done when", parent: nil).isEmpty)
     }
 
-    func testSubtaskNeedsAStoryOrTaskParent() throws {
+    func testSubtaskNeedsAcceptanceCriteriaAndAStoryOrTaskParentToBeCreated() throws {
         let (context, project) = try makeFixture()
         let bug = WorkItemService.createItem(in: project, type: .bug, summary: "Bug", context: context)
         let story = WorkItemService.createItem(in: project, type: .story, summary: "Story", context: context)
         let task = WorkItemService.createItem(in: project, type: .task, summary: "Task", context: context)
-        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: nil), ["Parent Story or Task"])
-        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: bug), ["Parent Story or Task"])
-        XCTAssertTrue(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: story).isEmpty)
-        XCTAssertTrue(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: task).isEmpty)
+        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: nil), ["Acceptance criteria", "Parent Story or Task"])
+        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: bug), ["Acceptance criteria", "Parent Story or Task"])
+        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: story), ["Acceptance criteria"])
+        XCTAssertEqual(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: task), ["Acceptance criteria"])
     }
 
-    func testLongTextLimitIsTenThousandCharactersExactly() throws {
+    func testLongTextFitsUpToFifteenThousandWordsAndTwoHundredThousandCharacters() throws {
         let (context, project) = try makeFixture()
-        XCTAssertTrue(WorkItemRules.fitsLongText(String(repeating: "a", count: 10_000)))
-        XCTAssertFalse(WorkItemRules.fitsLongText(String(repeating: "a", count: 10_001)))
+        XCTAssertTrue(WorkItemRules.fitsLongText(String(repeating: "a ", count: 15_000)), "15,000 words is the limit.")
+        XCTAssertFalse(WorkItemRules.fitsLongText(String(repeating: "a ", count: 15_001)), "15,001 words is over the limit.")
+        XCTAssertTrue(WorkItemRules.fitsLongText(String(repeating: "a", count: 200_000)), "200,000 characters is the cap.")
+        XCTAssertFalse(WorkItemRules.fitsLongText(String(repeating: "a", count: 200_001)), "200,001 characters is over the cap.")
     }
 
-    func testDoneBlockedMessageNamesTheItemAndMissingFields() throws {
+    func testDoneBlockedMessageNamesTheItemAndBothMissingFieldsForAStory() throws {
         let (context, project) = try makeFixture()
         let story = WorkItemService.createItem(in: project, type: .story, summary: "Story", context: context)
-        XCTAssertEqual(WorkItemRules.doneBlockedMessage(for: story), "ALP-1 can't move to Done yet. Add: Acceptance criteria.")
+        XCTAssertEqual(WorkItemRules.doneBlockedMessage(for: story), "\(story.itemKey) can't move to Done yet. Add: Acceptance criteria, Close statement.")
     }
 
     func testEpicChildTypesAreTheAgreedFive() throws {

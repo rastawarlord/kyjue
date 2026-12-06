@@ -69,7 +69,8 @@ final class SprintAndDependencyTests: XCTestCase {
         let sprint = SprintService.startTwoWeekSprint(in: project, context: context, now: now)
         let open = WorkItemService.createItem(in: project, type: .task, summary: "Open", context: context)
         let finished = WorkItemService.createItem(in: project, type: .task, summary: "Finished", context: context)
-        WorkItemService.changeStatus(of: finished, to: .done, context: context)
+        XCTAssertTrue(WorkItemService.setCloseStatement("Shipped", of: finished, context: context))
+        XCTAssertTrue(WorkItemService.changeStatus(of: finished, to: .done, context: context))
         SprintService.assign(open, to: sprint, context: context)
         SprintService.assign(finished, to: sprint, context: context)
 
@@ -80,6 +81,8 @@ final class SprintAndDependencyTests: XCTestCase {
         XCTAssertEqual(next.startDate, TestSupport.day(1, from: Calendar.current.startOfDay(for: now)), "The next sprint starts the day after closing; closing day is grooming.")
         XCTAssertEqual(open.sprint?.id, next.id)
         XCTAssertEqual(finished.sprint?.id, sprint.id, "Done work stays with the closed sprint.")
+        XCTAssertTrue(finished.archived, "Done work is archived when its sprint closes.")
+        XCTAssertFalse(open.archived, "Open work is never archived; it rolls over.")
     }
 
     func testClosingASprintWithNoRoomLeftInThePIMovesOpenWorkToTheBacklog() throws {
@@ -125,7 +128,8 @@ final class SprintAndDependencyTests: XCTestCase {
         let b = WorkItemService.createItem(in: project, type: .task, summary: "B", context: context)
         SprintService.assign(a, to: sprint, context: context)
         SprintService.assign(b, to: sprint, context: context)
-        WorkItemService.changeStatus(of: a, to: .done, context: context)
+        XCTAssertTrue(WorkItemService.setCloseStatement("Shipped", of: a, context: context))
+        XCTAssertTrue(WorkItemService.changeStatus(of: a, to: .done, context: context))
         let progress = SprintService.progress(of: sprint)
         XCTAssertEqual(progress.done, 1)
         XCTAssertEqual(progress.total, 2)

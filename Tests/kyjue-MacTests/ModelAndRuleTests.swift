@@ -22,8 +22,8 @@ final class ModelAndRuleTests: XCTestCase {
         }
     }
 
-    func testWorkflowStatusesAreTheAgreedFive() {
-        XCTAssertEqual(WorkItemStatus.allCases.map(\.description), ["To Do", "Blocked", "In Progress", "Review", "Done"])
+    func testWorkflowStatusesAreTheAgreedSevenWithOBEAndCanceledAfterDone() {
+        XCTAssertEqual(WorkItemStatus.allCases.map(\.description), ["To Do", "Blocked", "In Progress", "Review", "Done", "OBE", "Canceled"])
     }
 
     func testBugSeverityOrderIsCriticalHighMediumLow() {
