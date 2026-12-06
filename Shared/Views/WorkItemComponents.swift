@@ -146,6 +146,18 @@ struct BoardCard: View {
                         .font(Appearance.base(.caption).monospaced())
                         .foregroundStyle(Self.keyColor)
                     Spacer()
+                    if item.acceptanceCriteria.trimmed.isEmpty {
+                        // "AC" marks a card with no acceptance criteria. The tooltip explains it.
+                        Text("AC")
+                            .font(Appearance.base(.caption2).bold())
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.orange.opacity(0.18)))
+                            .help("AC: acceptance criteria are missing. Open the ticket and add them.")
+                            .accessibilityLabel("Acceptance criteria missing")
+                            .accessibilityHint("AC means acceptance criteria. Open the ticket to add them.")
+                    }
                     if item.status == .done {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(KyjuePalette.green)

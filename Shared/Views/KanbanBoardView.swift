@@ -63,6 +63,7 @@ struct FlashingEdge: View {
 
 struct KanbanBoardView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let project: Project
 
     /// Shared with the View menu, so menu choices apply here immediately.
@@ -123,21 +124,17 @@ struct KanbanBoardView: View {
             // Each epic gets a lane containing its children; the epic itself sits in its own lane.
             var order: [UUID] = []
             var buckets: [UUID: [WorkItem]] = [:]
-            var orphans: [WorkItem] = []
+            // Items with no epic get no lane. The "No epic" lane was removed on request.
             for item in items {
                 let epic = item.type == .epic ? item : item.parent?.type == .epic ? item.parent : nil
-                guard let epic else { orphans.append(item); continue }
+                guard let epic else { continue }
                 if buckets[epic.id] == nil { order.append(epic.id); buckets[epic.id] = [] }
                 buckets[epic.id, default: []].append(item)
             }
-            var groups: [SwimlaneGroup] = order.compactMap { id in
+            return order.compactMap { id in
                 guard let epic = items.first(where: { $0.id == id }) else { return nil }
                 return SwimlaneGroup(id: id.uuidString, title: "\(epic.itemKey)  \(epic.summary)", symbol: "bolt.fill", tint: KyjuePalette.violet, items: buckets[id] ?? [])
             }
-            if !orphans.isEmpty {
-                groups.append(SwimlaneGroup(id: "none", title: "No epic", symbol: "tray.fill", tint: KyjuePalette.slate, items: orphans))
-            }
-            return groups
 
         case .type:
             return WorkItemType.allCases.compactMap { type in
@@ -305,6 +302,36 @@ struct KanbanBoardView: View {
 
     /// Phone header: one title line, a full-width grouping picker, and a one-line sprint summary.
     private var phoneHeading: some View {
+        if verticalSizeClass == .compact {
+            // Landscape: one row, so the lanes keep the height.
+            return AnyView(
+                HStack(alignment: .center, spacing: 16) {
+                    HStack(spacing: 8) {
+                        Text(boardTitle).font(Appearance.base(.headline).weight(.bold)).lineLimit(1)
+                        Button { draftTitle = boardTitle; renaming = true } label: {
+                            Image(systemName: "pencil.circle.fill").font(.system(size: 18)).foregroundStyle(Appearance.accent)
+                        }
+                        .accessibilityLabel("Rename board")
+                    }
+                    Picker("Swimlanes", selection: groupingBinding) {
+                        ForEach(SwimlaneGrouping.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 360)
+                    Spacer(minLength: 0)
+                    phoneSprintLine
+                        .frame(maxWidth: 260)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.appCardBackground)
+            )
+        }
+        return AnyView(portraitPhoneHeading)
+    }
+
+    private var portraitPhoneHeading: some View {
         VStack(alignment: .leading, spacing: 10) {
             // Tap the pencil to rename the board. The alert is attached to the board view.
             HStack(spacing: 8) {

@@ -9,7 +9,7 @@ struct KyjuePadApp: App {
     @MainActor
     init() {
         do {
-            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, WorkLogEntry.self, CustomFieldDefinition.self, CustomFieldValue.self, Sprint.self, ProgramIncrement.self, AppUser.self)
+            container = try KyjueSchema.makeContainer()
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
