@@ -168,7 +168,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 5.1 | Backlog lists items not in a sprint | NOT TRIED | | |
+| 5.1 | Backlog lists items not in a sprint | PASS | S | On screen 2026-12-06: "No sprint" group lists the unsprinted items (7 in Backlog, Sprint 1 group separate). |
 | 5.2 | Create a ticket of any type from the Backlog | PASS | F | Toolbar New menu. |
 | 5.3 | Ticket types match the agreed matrix (Epic, Story, Task, Sub-task, Bug, Change Request, Job) | PASS | T | Enum and estimate tests. |
 | 5.4 | Estimates: story points on Story, hours on Task and Sub-task, none elsewhere | PASS | T | `testEstimateKindFollowsTheAgreedTypeMatrix`. |
@@ -177,7 +177,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 5.7 | Sprint assignment from the Backlog (move to a sprint, move back) | NOT TRIED | | Logic tested (`assign`), UI not checked. |
 | 5.8 | Rollover: unfinished work goes to the top of the next sprint | PASS | T | `testClosingASprintRollsUnfinishedWorkIntoTheNextSprintAndKeepsDoneWorkBehind`. |
 | 5.9 | No room in the PI sends unfinished work to the Backlog | PASS | T | `testClosingASprintWithNoRoomLeftInThePIMovesOpenWorkToTheBacklog`. |
-| 5.10 | Filter and sort the Backlog (by type, priority, assignee) | NOT TRIED | | Not built. Decision needed on which filters. |
+| 5.10 | Filter and sort the Backlog (by type, priority, assignee) | WIP | S | Built in 59506bd. On screen 2026-12-06: Assignee filter and Clear work. Other filters and sorts built, not yet each checked on screen. The old "decision needed" note is resolved by the user answer. |
 | 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | S | On screen 2026-12-06: Assignee filter (only KJU-1 for rasta), Clear restores all 8, all 8 sort options listed. Filter menus for Type, Priority, Status, Sprint, Epic, Label, and Due are present; each one not yet tested on screen. |
 | 5.12 | Backlog works in light, dark, and high contrast | NOT TRIED | | |
 | 5.13 | Backlog empty state | NOT TRIED | | |
@@ -322,3 +322,4 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 13.2 | Before a permanent change, the user is warned that data or settings cannot be recovered | NOT TRIED | | Requirement from the user. |
 | 13.3 | There is always a way back to the default configuration | NOT TRIED | | Requirement from the user. |
 | 13.4 | Project name can be changed, with a warning that lists pros, cons, and risks, and it can be undone | NOT TRIED | | Feature: 3.13. Admin rename (AdminService.rename) and the Home pencil (3.15, FAIL) exist today. |
+| 13.5 | Backlog delete asks first, names the child items, comments and history that go with it, and says whether it can be undone | NOT TRIED | | Found by the UX review 2026-12-06: swipe delete at WorkItemListView.swift:230 and 405 has no confirmation, and the cascade deletes children, comments, and activity logs (WorkItem.swift:68-74). Needs the user decision: undoable or permanent. |
