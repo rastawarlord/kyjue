@@ -121,7 +121,7 @@ enum WorkItemService {
     /// Records approval. Only the named approver can approve. Returns false when not allowed.
     @discardableResult
     static func approve(_ item: WorkItem, context: ModelContext) -> Bool {
-        guard item.approvedAt == nil, canApprove(item) else { return false }
+        guard item.approvedAt == nil, canApprove(item), !ApprovalQueueRules.isRejected(item) else { return false }
         item.approvedBy = currentUser
         item.approvedAt = .now
         item.updatedAt = .now
@@ -132,7 +132,7 @@ enum WorkItemService {
     /// Records a rejection by the named approver and returns the item to In Progress. Returns false when not allowed.
     @discardableResult
     static func reject(_ item: WorkItem, context: ModelContext) -> Bool {
-        guard item.approvedAt == nil, canApprove(item) else { return false }
+        guard item.approvedAt == nil, canApprove(item), !ApprovalQueueRules.isRejected(item) else { return false }
         record(field: "Approval", from: "Pending", to: "Rejected by \(currentUser)", on: item, context: context)
         _ = changeStatus(of: item, to: .inProgress, context: context)
         return true

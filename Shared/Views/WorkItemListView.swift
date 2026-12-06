@@ -180,6 +180,15 @@ struct WorkItemListView: View {
                         }
                         // Rows sit on the theme background, as on the Mac (no system gray row fill).
                         .listRowBackground(Color.clear)
+                        // Visible on iPhone: swipe right to plan the item into the active sprint.
+                        .swipeActions(edge: .leading) {
+                            if let target = BacklogSprintRules.targetSprint(for: item, active: SprintService.activeSprint(in: project)) {
+                                Button("To Sprint") {
+                                    SprintService.assign(item, to: target, context: modelContext)
+                                }
+                                .tint(.purple)
+                            }
+                        }
                         .contextMenu {
                             if let active = SprintService.activeSprint(in: project), item.sprint?.id != active.id {
                                 Button("Add to \(active.name)") {
