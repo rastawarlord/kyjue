@@ -18,8 +18,8 @@ Evidence key: `B` = build succeeded, `T` = unit test passed, `F` = read the code
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 0.1 | Every change produces a numbered build with `./scripts/package-mac.sh` | NOT TRIED | | Build 022 is the last one packaged. |
-| 0.2 | Each new build is opened and its path is reported | NOT TRIED | | |
+| 0.1 | Every change produces a numbered build with `./scripts/package-mac.sh` | PASS | B | Build 064 (`~/Documents/kyjue-builds/build-064-20261206-1145`) packaged, 0 Kyjue warnings. Build 063 removed after 064 launched. |
+| 0.2 | Each new build is opened and its path is reported | PASS | B, S | Build 064 opened; sign-in window seen on the built-in display; no new crash report after launch. |
 | 0.3 | Older builds move to `~/Documents/kyjue-builds-archive/` | NOT TRIED | | Delete only after you approve the listed folders. |
 | 0.4 | Commits use Conventional Commits, with both trailer lines | PASS | F | Checked in `9ed12e7` and `4483f78`. |
 | 0.5 | `CLAUDE.md` stays git-ignored | PASS | F | `git check-ignore` run earlier. |
@@ -323,3 +323,21 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 13.3 | There is always a way back to the default configuration | NOT TRIED | | Requirement from the user. |
 | 13.4 | Project name can be changed, with a warning that lists pros, cons, and risks, and it can be undone | NOT TRIED | | Feature: 3.13. Admin rename (AdminService.rename) and the Home pencil (3.15, FAIL) exist today. |
 | 13.5 | Backlog delete asks first, names the child items, comments and history that go with it, and says whether it can be undone | NOT TRIED | | Found by the UX review 2026-12-06: swipe delete at WorkItemListView.swift:230 and 405 has no confirmation, and the cascade deletes children, comments, and activity logs (WorkItem.swift:68-74). Needs the user decision: undoable or permanent. |
+
+## 14. Archive, OBE, Canceled, backup and Timeline rules (2026-12-06)
+
+| ID | Item | Status | Evidence | Note |
+|----|------|--------|----------|------|
+| 14.1 | Archived items are hidden everywhere | PASS | T | `ArchiveVisibilityTests` (5 tests), passed in the 44-test feature run, 0 failures. |
+| 14.2 | OBE and Canceled items are hidden unless the flag is on and the item's sprint is active | PASS | T | `ArchiveVisibilityTests`, passed in the 44-test feature run. |
+| 14.3 | Retention: deleted at the earlier of sprint close + 90 days and PI end, using the close date | PASS | T | `ArchiveRetentionTests` (7 tests), passed in the 44-test feature run. |
+| 14.4 | Sprint progress excludes OBE and Canceled, and counts archived Done items | PASS | T | `SprintProgressRuleTests` (3 tests), passed in the 44-test feature run. |
+| 14.5 | Restore skips expired archived items and reports how many were skipped | PASS | T | `BackupRestoreSkipTests` (1 test), passed in the 44-test feature run. |
+| 14.6 | Purge runs only when the Administrator panel opens (not at launch) | WIP | B | Launch purge removed in `KyjueMacApp.swift`. Not seen on screen. |
+| 14.7 | OBE and Canceled cards sit in the Done column, dashed style and tag, no extra columns | WIP | B | Code builds. Not seen on screen. |
+| 14.8 | Timeline asks each user once whether to show OBE and Canceled; off by default; changeable in Settings | WIP | B | Code builds. Not seen on screen. No test yet. |
+| 14.9 | Restore asks about archived and closed items: restore as archived (default) or skip | WIP | B | Code builds. Sheet not seen on screen. |
+| 14.10 | Restore applies a backup's Timeline answer to existing accounts with the same username | WIP | B | Code builds. No test yet. |
+| 14.11 | Global project registry lists every git repo under Documents, and maps the worktree to kyjue | PASS | F | `~/Documents/exports/global/projects-registry.json` (8 entries; kyjue-home-test maps to kyjue). |
+| 14.12 | Screen check of Home, Kanban, Administrator panel, and Timeline with a real sign-in | NEEDS YOU | | Needs your sign-in. I did not type your password. |
+
