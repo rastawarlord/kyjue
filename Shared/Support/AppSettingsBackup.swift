@@ -62,4 +62,27 @@ enum AppSettingsBackup {
             defaults.set(appearance, forKey: appearanceKey)
         }
     }
+
+    /// The keys that `restore` will overwrite for this backup, in the order it writes them.
+    /// Keys missing from the backup are not listed, because restore leaves them alone.
+    static func keysWritten(by backup: SettingsBackup) -> [String] {
+        var keys = stringKeys.filter { backup.strings[$0] != nil }
+        keys += flagKeys.filter { backup.flags[$0] != nil }
+        if backup.appearance != nil { keys.append(appearanceKey) }
+        return keys
+    }
+
+    /// One undo step per key that `restore` will overwrite, holding the value saved right now.
+    /// Values are encoded as the undo contract requires (binary property list). Throws before anything is written.
+    static func undoSteps(for backup: SettingsBackup, in defaults: UserDefaults = .standard) throws -> [UndoStep] {
+        try keysWritten(by: backup).map { key in
+            UndoStep.userDefault(key: key, previous: try encodedPreviousValue(for: key, in: defaults))
+        }
+    }
+
+    /// The stored value as a binary property list, or nil when the key is absent.
+    private static func encodedPreviousValue(for key: String, in defaults: UserDefaults) throws -> Data? {
+        guard let value = defaults.object(forKey: key) else { return nil }
+        return try PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)
+    }
 }

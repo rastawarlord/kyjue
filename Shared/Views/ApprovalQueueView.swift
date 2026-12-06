@@ -8,6 +8,7 @@ struct ApprovalQueueView: View {
     let project: Project
 
     private var items: [WorkItem] { ApprovalQueueRules.pending(in: project.items) }
+    @State private var pendingRejection: WorkItem?
 
     var body: some View {
         Group {
@@ -31,7 +32,7 @@ struct ApprovalQueueView: View {
                                 .buttonStyle(.borderedProminent)
                                 .tint(.green)
                                 Button("Reject", role: .destructive) {
-                                    _ = WorkItemService.reject(item, context: modelContext)
+                                    pendingRejection = item
                                 }
                                 .buttonStyle(.bordered)
                             }
@@ -53,5 +54,19 @@ struct ApprovalQueueView: View {
         .background(Appearance.background.ignoresSafeArea())
         .preferredColorScheme(Appearance.colorScheme)
         .navigationTitle("Approvals")
+        .alert("Reject \(pendingRejection?.itemKey ?? "this change")?", isPresented: Binding(
+            get: { pendingRejection != nil },
+            set: { if !$0 { pendingRejection = nil } }
+        )) {
+            Button("Reject", role: .destructive) {
+                if let pendingRejection {
+                    _ = WorkItemService.reject(pendingRejection, context: modelContext)
+                }
+                pendingRejection = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Rejecting sets this approval to Rejected and moves the item back to In Progress. The change cannot be approved afterwards. This cannot be undone.")
+        }
     }
 }

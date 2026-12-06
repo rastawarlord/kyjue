@@ -4,6 +4,7 @@ import SwiftUI
 struct BoardSettingsView: View {
     @AppStorage(KyjueSettingsKey.boardWidthStyle) private var widthStyleRaw = BoardWidthStyle.fit.rawValue
     @State private var sampleWidth: Double = 1440
+    @State private var resetError: String?
 
     private let columnNames = ["To Do", "Blocked", "In Progress", "Review", "Done"]
     private let exampleBoxWidth: CGFloat = 520
@@ -48,8 +49,30 @@ struct BoardSettingsView: View {
                 Text("Each example shows five columns at the board width above. Columns that run past the edge scroll sideways. Drag the slider to see where each style starts to scroll.")
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            Section {
+                Button("Reset to Defaults") { resetPage() }
+                Text(SettingsPage.board.resetNote)
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let resetError {
+                    Text(resetError)
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.red)
+                }
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private func resetPage() {
+        do {
+            try SettingsReset.reset(.board, actor: AuthSession.shared.current?.username ?? "Unknown")
+            resetError = nil
+        } catch {
+            resetError = "Reset failed: \(error.localizedDescription)"
+        }
     }
 
     private func example(_ style: BoardWidthStyle) -> some View {

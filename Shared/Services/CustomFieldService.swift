@@ -109,6 +109,11 @@ enum CustomFieldService {
         return nil
     }
 
+    /// How many work items hold a value for a field. Those values are removed with the field.
+    static func itemCount(holdingValuesOf definition: CustomFieldDefinition) -> Int {
+        Set(definition.values.compactMap { $0.item?.id }).count
+    }
+
     /// Removes a field and every value saved for it.
     static func delete(_ definition: CustomFieldDefinition, context: ModelContext) {
         context.delete(definition)

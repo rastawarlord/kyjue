@@ -122,6 +122,7 @@ struct CustomFieldsManagerView: View {
     @State private var formula = ""
     @State private var types: Set<WorkItemType> = []
     @State private var problem: String?
+    @State private var pendingDeletion: CustomFieldDefinition?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -151,7 +152,7 @@ struct CustomFieldsManagerView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Button(role: .destructive) {
-                                CustomFieldService.delete(definition, context: modelContext)
+                                pendingDeletion = definition
                             } label: {
                                 Image(systemName: "trash")
                             }
@@ -209,6 +210,35 @@ struct CustomFieldsManagerView: View {
         }
         .padding(24)
         .frame(minWidth: 560, minHeight: 620)
+        .alert("Delete \(pendingDeletion?.name ?? "this field")?", isPresented: Binding(
+            get: { pendingDeletion != nil },
+            set: { if !$0 { pendingDeletion = nil } }
+        )) {
+            Button("Delete", role: .destructive) {
+                if let pendingDeletion {
+                    CustomFieldService.delete(pendingDeletion, context: modelContext)
+                }
+                pendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteMessage)
+        }
+    }
+
+    /// Names how many items lose a value when the pending field is deleted.
+    private var deleteMessage: String {
+        guard let pendingDeletion else { return "" }
+        let count = CustomFieldService.itemCount(holdingValuesOf: pendingDeletion)
+        let holders: String
+        if count == 0 {
+            holders = "No work items hold a value for this field."
+        } else if count == 1 {
+            holders = "1 work item holds a value for this field."
+        } else {
+            holders = "\(count) work items hold a value for this field."
+        }
+        return "\(holders) Deleting the field also deletes those values. This cannot be undone."
     }
 
     private func appliesText(_ definition: CustomFieldDefinition) -> String {

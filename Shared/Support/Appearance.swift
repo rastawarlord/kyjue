@@ -142,15 +142,18 @@ final class AppearanceStore {
     private static let defaultsKey = "kyjue.appearance"
     private static let log = Logger(subsystem: "org.kyjue", category: "appearance")
 
+    /// The single source for the Light starting colors. Used by the default table and as the fallback.
+    private static let lightPalette = ThemePalette(
+        background: RGBColor(hex: 0xFFF7EE),
+        surface: RGBColor(hex: 0xFFEBD8),
+        fill: RGBColor(hex: 0xF8D5AE),
+        text: RGBColor(hex: 0x3A220F),
+        accent: RGBColor(hex: 0xD9702A)
+    )
+
     /// Starting colors. Light is a very soft orange; Dark is blue; High Contrast is black and white with a yellow accent.
     static let defaultPalettes: [AppearanceMode: ThemePalette] = [
-        .light: ThemePalette(
-            background: RGBColor(hex: 0xFFF7EE),
-            surface: RGBColor(hex: 0xFFEBD8),
-            fill: RGBColor(hex: 0xF8D5AE),
-            text: RGBColor(hex: 0x3A220F),
-            accent: RGBColor(hex: 0xD9702A)
-        ),
+        .light: lightPalette,
         .dark: ThemePalette(
             background: RGBColor(hex: 0x0B1B33),
             surface: RGBColor(hex: 0x132B4D),
@@ -185,9 +188,10 @@ final class AppearanceStore {
         persistRoleSizes()
     }
 
-    func resetSize(for role: FontRole) {
+    func resetSize(for role: FontRole) throws {
         roleSizes[role] = nil
         persistRoleSizes()
+        try saveAccountTextSizes()
     }
 
     /// Loads the sizes saved for an account when it signs in, or the defaults when it signs out.
@@ -197,6 +201,18 @@ final class AppearanceStore {
 
     private func persistRoleSizes() {
         AuthSession.shared.current?.textSizesJSON = Self.json(fromRoleSizes: roleSizes)
+    }
+
+    /// Saves the signed-in account's text sizes to the store, so a reset survives a relaunch.
+    /// Logs and rethrows a failed save, so the screen can report it.
+    private func saveAccountTextSizes() throws {
+        guard let account = AuthSession.shared.current else { return }
+        do {
+            try account.modelContext?.save()
+        } catch {
+            Self.log.error("Saving the account's text sizes failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 
     private static func json(fromRoleSizes sizes: [FontRole: Double]) -> String {
@@ -265,13 +281,8 @@ final class AppearanceStore {
         palettes = loaded
     }
 
-    /// Used only if the default table ever lacks a mode. Matches the Light palette.
-    private static let lastResortPalette = ThemePalette(
-        background: RGBColor(hex: 0xFFF7EE), surface: RGBColor(hex: 0xFFEBD8), fill: RGBColor(hex: 0xF8D5AE),
-        text: RGBColor(hex: 0x3A220F), accent: RGBColor(hex: 0xD9702A))
-
     func palette(for mode: AppearanceMode) -> ThemePalette {
-        palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.lastResortPalette
+        palettes[mode] ?? Self.defaultPalettes[mode] ?? Self.lightPalette
     }
 
     func update(_ role: ColorRole, to color: RGBColor, in mode: AppearanceMode) {
@@ -284,13 +295,14 @@ final class AppearanceStore {
         palettes[mode] = Self.defaultPalettes[mode]
     }
 
-    func resetAll() {
-        mode = .light
+    func resetAll() throws {
+        mode = .dark
         fontFamily = .system
         sizeScale = 1.0
         palettes = Self.defaultPalettes
         adoptUserTextSizes("")
         persistRoleSizes()
+        try saveAccountTextSizes()
     }
 
     private func save() {

@@ -4,25 +4,40 @@ import AppKit
 /// Settings → Appearance: mode, colors (color wheel or RGB/hex), font shape, and font size.
 struct AppearanceSettingsView: View {
     @Bindable private var store = AppearanceStore.shared
+    @State private var resetError: String?
+    @State private var colorsError: String?
+    @State private var resetAllError: String?
+    /// Error shown under the "Default" button of each text size row.
+    @State private var textSizeErrors: [FontRole: String] = [:]
 
     var body: some View {
         Form {
             Section {
                 ForEach(FontRole.allCases) { role in
                     LabeledContent(role.label) {
-                        HStack {
-                            Slider(value: roleBinding(role), in: role.range, step: 1)
-                                .frame(width: 180)
-                            Text("\(Int(store.size(for: role))) pt")
-                                .monospacedDigit()
-                                .frame(width: 48, alignment: .trailing)
-                            Button("Default") { store.resetSize(for: role) }
-                                .buttonStyle(.link)
-                                .disabled(store.roleSizes[role] == nil)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            HStack {
+                                Slider(value: roleBinding(role), in: role.range, step: 1)
+                                    .frame(width: 180)
+                                Text("\(Int(store.size(for: role))) pt")
+                                    .monospacedDigit()
+                                    .frame(width: 48, alignment: .trailing)
+                                Button("Default") { resetTextSize(role) }
+                                    .buttonStyle(.link)
+                                    .disabled(store.roleSizes[role] == nil)
+                            }
+                            if let message = textSizeErrors[role] {
+                                Text(message)
+                                    .font(Appearance.base(.caption))
+                                    .foregroundStyle(.red)
+                            }
                         }
                     }
                 }
                 Text("Each page element starts at its default size. A change here applies on every page.")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                Text("A Default change can be undone from Change History, while the same account is signed in.")
                     .font(Appearance.base(.caption))
                     .foregroundStyle(.secondary)
             } header: {
@@ -52,8 +67,15 @@ struct AppearanceSettingsView: View {
                 ForEach(ColorRole.allCases) { role in
                     colorRow(role)
                 }
-                Button("Reset Colors for \(store.mode.title)") {
-                    store.resetColors(for: store.mode)
+                Button("Reset Colors for \(store.mode.title)") { resetColors() }
+                Text("Sets the \(store.mode.title) colors back to their starting values. The other modes keep their colors. You can undo this in the change history.")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let colorsError {
+                    Text(colorsError)
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.red)
                 }
             } header: {
                 Text("Colors for \(store.mode.title)")
@@ -85,12 +107,107 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                Button("Reset All Appearance Settings", role: .destructive) {
-                    store.resetAll()
+                Button("Reset All Appearance Settings", role: .destructive) { resetEverything() }
+                Text("Sets the mode to Dark, and resets all colors, the font shape, the Size slider, and the text sizes saved on your account to their starting values. Start in dark mode is not changed. You can undo this in the change history, while the same account is signed in.")
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let resetAllError {
+                    Text(resetAllError)
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.red)
+                }
+            }
+
+            Section {
+                Button("Reset to Defaults") { resetPage() }
+                Text(SettingsPage.appearance.resetNote)
+                    .font(Appearance.base(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let resetError {
+                    Text(resetError)
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.red)
                 }
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var actor: String { AuthSession.shared.current?.username ?? "Unknown" }
+
+    /// Records one undoable entry with the account's saved text sizes, then resets one text size to its default.
+    /// Nothing changes when no account is signed in.
+    private func resetTextSize(_ role: FontRole) {
+        guard let user = AuthSession.shared.current else {
+            textSizeErrors[role] = "Sign in to change text sizes. Nothing was changed."
+            return
+        }
+        // Read the saved sizes before anything changes, so undo can restore them.
+        let previous = user.textSizesJSON
+        ChangeHistory.shared.record(
+            "Reset \(role.label) text size to default",
+            actor: user.username,
+            steps: [.accountTextSizes(username: user.username, previous: previous)]
+        )
+        do {
+            try store.resetSize(for: role)
+            textSizeErrors[role] = nil
+        } catch {
+            textSizeErrors[role] = "Could not save the text size: \(error.localizedDescription). The size may return after a restart. The change is in Change History and can be undone."
+        }
+    }
+
+    private func resetPage() {
+        do {
+            try SettingsReset.reset(.appearance, actor: actor)
+            resetError = nil
+        } catch {
+            resetError = "Reset failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Records one undoable entry for the saved appearance, then resets the colors for the current mode.
+    private func resetColors() {
+        let mode = store.mode
+        do {
+            try SettingsReset.recordThenChange("Reset \(mode.title) colors to defaults", keys: [KyjueSettingsKey.appearance], actor: actor) {
+                store.resetColors(for: mode)
+            }
+            colorsError = nil
+        } catch {
+            colorsError = "Reset failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Records ONE undoable entry holding the saved appearance and the signed-in account's text sizes,
+    /// then resets every appearance setting. Nothing changes when no account is signed in.
+    private func resetEverything() {
+        guard let user = AuthSession.shared.current else {
+            resetAllError = "Sign in to reset appearance settings. Nothing was changed."
+            return
+        }
+        do {
+            // Read the saved values before anything changes, so undo can restore them.
+            let appearanceKey = KyjueSettingsKey.appearance
+            let previousAppearance: Data? = try UserDefaults.standard.object(forKey: appearanceKey).map { value in
+                try PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)
+            }
+            let previousTextSizes = user.textSizesJSON
+            ChangeHistory.shared.record(
+                "Reset all appearance settings to defaults",
+                actor: user.username,
+                steps: [
+                    .userDefault(key: appearanceKey, previous: previousAppearance),
+                    .accountTextSizes(username: user.username, previous: previousTextSizes)
+                ]
+            )
+            try store.resetAll()
+            resetAllError = nil
+        } catch {
+            resetAllError = "Reset failed: \(error.localizedDescription)"
+        }
     }
 
     private func colorRow(_ role: ColorRole) -> some View {

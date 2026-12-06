@@ -16,6 +16,7 @@ struct AdminPanelView: View {
     @State private var crashReports: [URL] = []
     @State private var lastCrashBundle: URL?
     @State private var confirmingDelete = false
+    @State private var renamingProject = false
     @State private var options = BackupOptions()
     @State private var pendingRestore: URL?
     @State private var pendingKeepNames = true
@@ -45,12 +46,17 @@ struct AdminPanelView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $renamingProject) {
+            if let project {
+                RenameProjectSheet(project: project)
+            }
+        }
         .onAppear(perform: refresh)
         .alert("Delete this project?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) { deleteProject() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes \(project?.name ?? "the project") and all its work items, sprints, and program increments. This cannot be undone. Take a backup first.")
+            Text("This removes \(project?.name ?? "the project") and all its work items, sprints, program increments, and custom field definitions. This cannot be undone. Take a backup first.")
         }
         .alert(pendingKeepNames ? "Restore this backup?" : "Restore as copies?", isPresented: Binding(
             get: { pendingRestore != nil },
@@ -67,14 +73,8 @@ struct AdminPanelView: View {
 
     private func projectSection(_ project: Project) -> some View {
         Section {
-            CommittedTextField(title: "Name", value: project.name) { value in
-                do {
-                    try AdminService.rename(project, to: value)
-                    saveChanges()
-                } catch {
-                    message = error.localizedDescription
-                }
-            }
+            LabeledContent("Name", value: project.name)
+            Button("Rename Project…") { renamingProject = true }
             CommittedTextField(title: "Description", value: project.projectDescription, axis: .vertical, allowEmpty: true, wordLimited: true) { value in
                 do {
                     try AdminService.setDescription(project, to: value)
@@ -108,7 +108,7 @@ struct AdminPanelView: View {
         } header: {
             Text("Backup options")
         } footer: {
-            Text("Older backups beyond the number kept are deleted after each new backup. Only files named kyjue-backup-…json are touched.")
+            Text("Older backups beyond the number kept are permanently deleted after each new backup. Only files named kyjue-backup-…json are touched.")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -155,7 +155,7 @@ struct AdminPanelView: View {
         } header: {
             Text("Restore")
         } footer: {
-            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Nothing that already exists is changed or deleted. Accounts are not restored, because passwords are never in a backup.")
+            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Existing projects, items, and accounts are not changed or deleted. Restoring app settings replaces the current ones; the current values are saved in Change History, so the replacement can be undone there. Accounts are not restored, because passwords are never in a backup.")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -247,8 +247,10 @@ struct AdminPanelView: View {
         let naming = pendingKeepNames
             ? "Projects keep their names when those keys are free here; otherwise they are added as “(restored)” copies."
             : "Every project is added as a “(restored)” copy."
-        let settings = restoreSettings ? "App settings in the backup will be written back." : "App settings will not change."
-        return "\(file) will be added to this Mac. \(naming) \(settings) Nothing that already exists is changed or deleted."
+        let settings = restoreSettings
+            ? "Current app settings will be replaced by the backup's settings. You can undo this from Change History."
+            : "App settings will not change."
+        return "\(file) will be added to this Mac. \(naming) \(settings) Existing projects, items, and accounts are not changed or deleted."
     }
 
     private func restorePending() {
