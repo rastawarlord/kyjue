@@ -66,6 +66,13 @@ private struct NeedsYouRow: View {
                     .font(.caption.bold())
                     .foregroundStyle(item.status == .blocked ? Color.red : Color.orange)
             }
+            if item.status == .blocked {
+                let since = EscalationRules.blockedSince(item: item)
+                let escalated = since.map { EscalationRules.isEscalated(since: $0) } ?? false
+                Text(EscalationRules.label(since: since))
+                    .font(.caption)
+                    .foregroundStyle(escalated ? Color.red : Color.secondary)
+            }
             Text(item.summary).font(.body).lineLimit(2)
             let name = item.assignee.trimmed
             Text(name.isEmpty ? "Unassigned" : name).font(.caption).foregroundStyle(.secondary)
