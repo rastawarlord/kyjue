@@ -101,45 +101,45 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 3.1 | Home lists the current project name and key | NOT TRIED | | |
-| 3.2 | Home shows open, in-progress, and done counts per type | NOT TRIED | | |
-| 3.3 | Home shows the active sprint with progress | NOT TRIED | | |
-| 3.4 | Home shows the recent projects for the signed-in account | NOT TRIED | | `ProjectRecents`, limit 3. |
-| 3.5 | Home shows change requests waiting for approval | NOT TRIED | | |
-| 3.6 | Home shows blocked items | NOT TRIED | | |
-| 3.7 | Home has a clear empty state when there are no projects | NOT TRIED | | |
-| 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | NEEDS YOU | | Not decided yet. |
-| 3.9 | Home text uses the font and size from Settings | NOT TRIED | | |
-| 3.10 | Home works in light, dark, and high contrast | NOT TRIED | | |
-| 3.11 | Home has tests for its counts | NOT TRIED | | Needs a small view-model extracted first. |
-| 3.12 | Project title is an editable field for every signed-in user | WIP | B | Built in build 024. Not yet checked on screen. |
-| 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | NEEDS YOU | | Confirm you want me to set the stored name to "Kyjue" as well. |
-| 3.14 | Description is an editable field for every signed-in user | WIP | B | Built in build 024. Not yet checked on screen. |
-| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | WIP | B | Built in build 024. You approved the pencil design. Still needs an on-screen check. |
-| 3.16 | Card "Total items" renamed "Total Tickets" | WIP | B | Built in build 024. |
-| 3.17 | Card "Open" renamed "Open Tickets" | WIP | B | Built in build 024. |
-| 3.18 | Card "Done this week" renamed "Completed Tickets" | WIP | B | Built in build 024. |
-| 3.19 | Card "Work by Type" renamed "Work Items Types" | WIP | B | Built in build 024, using your exact wording. |
-| 3.20 | "Due in the Next 14 Days" card removed | WIP | B | Built in build 024. |
-| 3.21 | Recent Activity card moved to the spot the due card held | WIP | B | Built in build 024. |
-| 3.22 | Epic Progress card spans the full width of the screen | WIP | B | Built in build 024. |
-| 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | WIP | B | Built in build 025. Yellow kept as you asked. Check the size on screen. |
-| 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | WIP | B | Built in build 025. Saved with the app settings and included in backups. |
-| 3.27 | Recent Activity title colour is editable in Settings → Appearance (colour picker, default yellow) | WIP | B | Built in build 025. |
-| 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | | Ask before extending. |
-| 3.29 | Every Home card title uses one size, bold, larger than body text (default 20 pt) | WIP | B | Built in build 026. Check on screen. |
-| 3.30 | Card title size is editable per account in Settings → General (14 to 36 pt) and saved to the account | WIP | B | Built in build 026. Saved on the account, not per Mac. |
-| 3.31 | Recent Activity and Epic Progress cards share the same top line, minimum height, and padding | WIP | B | Built in build 026. Check on screen. |
-| 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | NEEDS YOU | | Asked. |
-| 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | PASS | F | Size control removed from Appearance. |
-| 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | WIP | B | Built in build 027. Check on screen. |
-| 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | WIP | B | Built in build 027. Layout is saved per account. |
-| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | WIP | B | Built in build 027. Saved per account. |
-| 3.37 | Recent Activity scrolls inside its card | WIP | B | Built in build 027. |
-| 3.38 | Reset Card Layout returns Home to the default order and sizes | WIP | B | Built in build 027. |
-| 3.39 | Card layout is included in backups and restored with the account | NOT TRIED | | Accounts are not restored yet (see 1.x). Decide whether the layout should be part of the account backup. |
-| 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | WIP | B | Built in build 024. Check the column widths on screen. |
-| 3.25 | "Due soon" tile kept | PASS | F | You confirmed keeping it. |
+| 3.1 | Home lists the current project name and key | FAIL | F | Code shows the name only, not the key. HomeDashboardView.swift:219-227. Project.swift:9 has the key. |
+| 3.2 | Home shows open, in-progress, and done counts per type | FAIL | F | Only total counts per type. HomeDashboardView.swift:97-108, 332-342. |
+| 3.3 | Home shows the active sprint with progress | FAIL | F | Sprint progress is on Kanban only (KanbanBoardView.swift:368-369), not Home. |
+| 3.4 | Home shows the recent projects for the signed-in account | FAIL | F | Recents not shown on Home. Limit 3 at ProjectRecents.swift:9. |
+| 3.5 | Home shows change requests waiting for approval | FAIL | F | Approval queue only in Needs You (NeedsYouView.swift:45-48). |
+| 3.6 | Home shows blocked items | FAIL | F | Blocked appears only as a chart slice (HomeDashboardView.swift:97-99), not as a list. |
+| 3.7 | Home has a clear empty state when there are no projects | PASS | F | ContentUnavailableView "No Projects", MainNavigationView.swift:326-329. |
+| 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | NEEDS YOU | F | Decision pending. Nothing to build yet. |
+| 3.9 | Home text uses the font and size from Settings | PASS | F | Font and size from Appearance (HomeDashboardView.swift:225, 257-259). |
+| 3.10 | Home works in light, dark, and high contrast | WIP | F | Semantic colours used. High-contrast not checked on screen. |
+| 3.11 | Home has tests for its counts | NOT TRIED | F | No Home tests exist (no test references HomeDashboard). |
+| 3.12 | Project title is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:221-225). |
+| 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | NEEDS YOU | F | No "Kyjue iOS" string in code. Stored name is user data; decision pending. |
+| 3.14 | Description is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:233-240). |
+| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | FAIL | F | Pencil is a plain Image, not a Button (HomeDashboardView.swift:228-231). Description always shows (:233). |
+| 3.16 | Card "Total items" renamed "Total Tickets" | PASS | F | HomeDashboardView.swift:257. |
+| 3.17 | Card "Open" renamed "Open Tickets" | PASS | F | HomeDashboardView.swift:258. |
+| 3.18 | Card "Done this week" renamed "Completed Tickets" | PASS | F | HomeDashboardView.swift:259. |
+| 3.19 | Card "Work by Type" renamed "Work Items Types" | PASS | F | HomeCardLayout.swift:11. |
+| 3.20 | "Due in the Next 14 Days" card removed | PASS | F | No "Due in the Next 14 Days" string in code. |
+| 3.21 | Recent Activity card moved to the spot the due card held | WIP | F | Default layout places it in row 2 (HomeCardLayout.swift:56). Former spot needs a screen check. |
+| 3.22 | Epic Progress card spans the full width of the screen | PASS | F | Epic Progress full width (HomeCardLayout.swift:57). |
+| 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | FAIL | F | Centred and bold, but title colour is hard-coded .primary (HomeDashboardView.swift:272). Not yellow. |
+| 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | FAIL | F | Size is a per-account General control (KyjueMacSettings.swift:68-84), not in Appearance. |
+| 3.27 | Recent Activity title colour is editable in Settings → Appearance (colour picker, default yellow) | FAIL | F | No colour control. Title colour hard-coded (HomeDashboardView.swift:272). |
+| 3.28 | You asked for "all of these" to be editable (size and colour). I have made only the Recent Activity title editable. Confirm whether the other Home card titles should be editable too | NEEDS YOU | F | Decision pending. |
+| 3.29 | Every Home card title uses one size, bold, larger than body text (default 20 pt) | PASS | F | HomeCardFrame.swift:96; HomeTitleStyle.swift:5. |
+| 3.30 | Card title size is editable per account in Settings → General (14 to 36 pt) and saved to the account | PASS | F | KyjueMacSettings.swift:70-84; AppUser.swift:37. |
+| 3.31 | Recent Activity and Epic Progress cards share the same top line, minimum height, and padding | WIP | F | Shared frame (HomeCardFrame.swift:66-96). Alignment needs a screen check. |
+| 3.32 | Card title alignment: Recent Activity is centred and the other titles are left-aligned. Do you want all titles centred, or all left-aligned? | NEEDS YOU | F | Current state: Activity centred, others left. All-centred vs all-left is undecided. |
+| 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | FAIL | F | No colour control. Checklist said PASS; code does not support it (HomeDashboardView.swift:272). |
+| 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | PASS | F | HomeCardLayout.swift:54-58. |
+| 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | PASS | F | Grip and drop in HomeCardFrame.swift:82-94. Layout saved per account. |
+| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | FAIL | F | Resize is by dividers only (HomeDashboardView.swift:163-187). No card-edge or bottom grip; card menu has no resize (HomeCardFrame.swift:101-110). |
+| 3.37 | Recent Activity scrolls inside its card | PASS | F | Activity scrolls inside its card (HomeDashboardView.swift:281). |
+| 3.38 | Reset Card Layout returns Home to the default order and sizes | PASS | F | HomeDashboardView.swift:207. |
+| 3.39 | Card layout is included in backups and restored with the account | FAIL | F | No card layout in BackupService.swift. |
+| 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | PASS | F | Headers at HomeDashboardView.swift:374-377. Column widths need a screen check. |
+| 3.25 | "Due soon" tile kept | PASS | F | Due soon tile present (HomeDashboardView.swift:260). |
 
 ---
 
