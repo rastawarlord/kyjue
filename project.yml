@@ -23,10 +23,6 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Shared
-        excludes:
-          - Services/AdminService.swift
-          - Services/BackupService.swift
-          - Views/AdminPanelView.swift
       - path: Apps/iPhone
     settings:
       base:
@@ -45,7 +41,7 @@ targets:
   kyjue-iPad:
     type: application
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "17.0"
     sources:
       - path: Shared
       - path: Apps/iPad
@@ -56,6 +52,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "2"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
   # Native macOS app
@@ -69,19 +66,25 @@ targets:
     settings:
       base:
         PRODUCT_NAME: kyjue-Mac
+        PRODUCT_MODULE_NAME: Kyjue
         PRODUCT_BUNDLE_IDENTIFIER: org.kyjue.mac
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         ENABLE_HARDENED_RUNTIME: YES
 
   # Apple Watch companion, embedded in the iPhone app
   kyjue-Watch:
-    type: application.watchapp2
+    type: application
     platform: watchOS
     deploymentTarget: "11.0"
     sources:
       - path: Shared/Models
       - path: Shared/Services
+        excludes:
+          - AdminService.swift
+          - BackupService.swift
       - path: Shared/Support
+        excludes:
+          - UITestHooks.swift
       - path: Apps/Watch
     settings:
       base:
@@ -102,7 +105,7 @@ targets:
       - target: kyjue-Mac
     settings:
       base:
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Kyjue.app/Contents/MacOS/Kyjue"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/kyjue-Mac.app/Contents/MacOS/kyjue-Mac"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
   kyjue-MacUITests:

@@ -1,10 +1,21 @@
 import SwiftUI
+import SwiftData
 
 #if os(iOS)
 /// Settings for iPad and iPhone. The Mac app uses its own Settings window instead.
 struct IOSSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var session = AuthSession.shared
+    @Query(sort: \Project.name) private var projects: [Project]
+    @AppStorage("kyjue.selectedProjectID") private var selectedProjectID = ""
+
+    private var isAdministrator: Bool {
+        session.current?.role == .administrator
+    }
+
+    private var selectedProject: Project? {
+        projects.first { $0.id.uuidString == selectedProjectID } ?? projects.first
+    }
 
     var body: some View {
         NavigationStack {
@@ -17,6 +28,22 @@ struct IOSSettingsView: View {
                     Text("Orientation")
                 } footer: {
                     Text("Automatic follows the rotation setting on the device. Portrait or Landscape keeps the app in that orientation. The choice is saved with your account.")
+                }
+
+                // Same panel as the Mac's Administrator window, shown only to administrators.
+                if isAdministrator {
+                    Section {
+                        NavigationLink {
+                            AdminPanelView(project: selectedProject) {
+                                selectedProjectID = ""
+                            }
+                            .navigationTitle("Administrator")
+                        } label: {
+                            Label("Administrator", systemImage: "wrench.and.screwdriver")
+                        }
+                    } footer: {
+                        Text("Administrator tools for the project, backups, and crash reports.")
+                    }
                 }
             }
             .navigationTitle("Settings")

@@ -17,11 +17,7 @@ enum TestSupport {
     }
 
     static func makeContainer() throws -> ModelContainer {
-        let schema = Schema([
-            Project.self, WorkItem.self, ItemComment.self, ActivityLog.self,
-            WorkItemLink.self, Sprint.self, ProgramIncrement.self, AppUser.self
-        ])
-        return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        return try ModelContainer(for: Schema(KyjueSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 
     /// A fresh empty folder. The caller removes it when done.

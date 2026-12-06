@@ -4,12 +4,13 @@ import SwiftData
 /// Seeds one sample project with eight items on first launch (only when no projects exist).
 @MainActor
 enum PreviewSampleData {
-    static func seedIfNeeded(in context: ModelContext) {
+    /// `name` lets each app seed its own sample project name ("Kyjue Mac", "Kyjue iPad").
+    static func seedIfNeeded(in context: ModelContext, name: String = "Kyjue Mac") {
         let count = (try? context.fetchCount(FetchDescriptor<Project>())) ?? 0
         guard count == 0 else { return }
 
         let project = Project(
-            name: "Kyjue Mac",
+            name: name,
             key: "KJU",
             category: "Software",
             lead: "You",

@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
 
 enum AppSection: String, CaseIterable, Identifiable {
     case home, board, workItems, epics, timeline
@@ -50,13 +53,17 @@ struct MainNavigationView: View {
     @State private var dependencyRequest: DependencyRequest?
     @State private var projectPickerOpen = false
     @State private var blockedMessage: String?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var showingSettings = false
+    @State private var openNewProjectAfterPicker = false
 
     /// Mac and iPad always use the sidebar layout; iPhone uses tabs in compact width.
+    /// Mac and iPad always show the sidebar, as the Mac does. Only iPhone uses the tab bar.
     private var usesSplitLayout: Bool {
         #if os(macOS)
         true
         #else
-        sizeClass == .regular
+        sizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad
         #endif
     }
 
@@ -107,6 +114,9 @@ struct MainNavigationView: View {
         } message: {
             Text(blockedMessage ?? "")
         }
+        #if os(iOS)
+        .sheet(isPresented: $showingSettings) { IOSSettingsView() }
+        #endif
         .sheet(isPresented: $showingNewProject) {
             CreateProjectSheet { project in
                 select(project)
@@ -149,32 +159,75 @@ struct MainNavigationView: View {
         }
     }
 
+    /// Count for the Needs You tab badge.
+    private var needsYouCount: Int {
+        guard let project = selectedProject else { return 0 }
+        return AgentBoardRules.needsYou(project.items).count
+    }
+
+    /// Phone: the project picker is a sheet, because a popover would fight the sheet on the same flag.
+    private var phoneProjectSwitcher: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button {
+                projectPickerOpen = true
+            } label: {
+                Label(selectedProject?.name ?? "Projects", systemImage: "square.stack.3d.up")
+            }
+            .help("Switch project")
+        }
+    }
+
     private var tabLayout: some View {
         TabView {
             NavigationStack {
                 sectionContent(.board)
-                    .toolbar { projectSwitcher }
+                    .toolbar { phoneProjectSwitcher }
             }
             .tabItem { Label(AppSection.board.title, systemImage: AppSection.board.symbolName) }
 
             NavigationStack {
                 sectionContent(.workItems)
-                    .toolbar { projectSwitcher }
+                    .toolbar { phoneProjectSwitcher }
             }
             .tabItem { Label(AppSection.workItems.title, systemImage: AppSection.workItems.symbolName) }
 
+            // iPhone only: who owns what, and what needs a person. Kept out of AppSection so the Mac menus are unchanged.
             NavigationStack {
-                sectionContent(.epics)
-                    .toolbar { projectSwitcher }
+                if let project = selectedProject {
+                    AgentBoardView(project: project)
+                        .toolbar { phoneProjectSwitcher }
+                } else {
+                    sectionContent(.home)
+                }
             }
-            .tabItem { Label(AppSection.epics.title, systemImage: AppSection.epics.symbolName) }
+            .tabItem { Label("Agents", systemImage: "person.2.fill") }
+
+            NavigationStack {
+                if let project = selectedProject {
+                    NeedsYouView(project: project)
+                        .toolbar { phoneProjectSwitcher }
+                } else {
+                    sectionContent(.home)
+                }
+            }
+            .tabItem { Label("Needs You", systemImage: "exclamationmark.bubble.fill") }
+            .badge(needsYouCount)
+
+        }
+        .sheet(isPresented: $projectPickerOpen) {
+            ProjectPicker(
+                isPresented: $projectPickerOpen,
+                selectedID: selectedProject?.id,
+                onSelect: { select($0) },
+                onNew: { showingNewProject = true }
+            )
         }
     }
 
     // MARK: - Sidebar
 
     private var splitLayout: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             VStack(spacing: 0) {
                 sidebarHeader
                 sidebarList
@@ -184,9 +237,28 @@ struct MainNavigationView: View {
         } detail: {
             NavigationStack {
                 sectionContent(section)
-                    .toolbar { projectSwitcher }
+                    .toolbar {
+                        projectSwitcher
+                        #if os(iOS)
+                        // iPad: the gear lives in the detail toolbar, where the split view shows it.
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { showingSettings = true } label: {
+                                Label("Settings", systemImage: "gearshape")
+                            }
+                            .help("Settings")
+                        }
+                        #endif
+                    }
             }
         }
+        #if os(iOS)
+        // Portrait gives the content the full width; the sidebar comes back from the toolbar button.
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width < proxy.size.height
+        } action: { portrait in
+            columnVisibility = portrait ? .detailOnly : .all
+        }
+        #endif
     }
 
     /// Project header: a larger, filled card so it reads as a different level from the navigation below.
@@ -207,9 +279,8 @@ struct MainNavigationView: View {
         .padding(.bottom, 12)
     }
 
+    /// Same rows on Mac and iPad: navigation only, no section headings.
     private var sidebarList: some View {
-        #if os(macOS)
-        // Navigation only: no section headings. Epics stays reachable from the Go menu.
         List(selection: Binding(get: { section }, set: { if let new = $0 { section = new } })) {
             sidebarRow(.home)
             sidebarRow(.board)
@@ -217,17 +288,6 @@ struct MainNavigationView: View {
             sidebarRow(.timeline)
         }
         .listStyle(.sidebar)
-        #else
-        List {
-            ForEach(AppSection.allCases) { item in
-                Button {
-                    section = item
-                } label: {
-                    Label(item.title, systemImage: item.symbolName)
-                }
-            }
-        }
-        #endif
     }
 
     private func sidebarRow(_ item: AppSection) -> some View {
@@ -289,8 +349,15 @@ struct MainNavigationView: View {
                     isPresented: $projectPickerOpen,
                     selectedID: selectedProject?.id,
                     onSelect: { select($0) },
-                    onNew: { showingNewProject = true }
+                    onNew: { openNewProjectAfterPicker = true }
                 )
+            }
+            // A sheet requested while the popover is still closing is dropped, so New Project waits until it closes.
+            .onChange(of: projectPickerOpen) { _, isOpen in
+                if !isOpen && openNewProjectAfterPicker {
+                    openNewProjectAfterPicker = false
+                    showingNewProject = true
+                }
             }
         }
     }

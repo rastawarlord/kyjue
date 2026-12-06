@@ -13,12 +13,13 @@ struct KyjuePadApp: App {
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
-        PreviewSampleData.seedIfNeeded(in: container.mainContext)
+        PreviewSampleData.seedIfNeeded(in: container.mainContext, name: "Kyjue iPad")
     }
 
     var body: some Scene {
         WindowGroup {
-            MainNavigationView()
+            RootView()
+                .themed()
         }
         .modelContainer(container)
     }

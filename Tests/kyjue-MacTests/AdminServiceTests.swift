@@ -77,16 +77,16 @@ final class AdminServiceTests: XCTestCase {
     func testRenameTrimsWhitespaceAndIgnoresEmptyName() throws {
         let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context, name: "Old")
-        AdminService.rename(project, to: "   ")
+        try AdminService.rename(project, to: "   ")
         XCTAssertEqual(project.name, "Old")
-        AdminService.rename(project, to: "  New name  ")
+        try AdminService.rename(project, to: "  New name  ")
         XCTAssertEqual(project.name, "New name")
     }
 
     func testSetDescriptionStoresTextAsGiven() throws {
         let context = try TestSupport.makeContext()
         let project = TestSupport.makeProject(in: context)
-        AdminService.setDescription(project, to: "Notes for the team")
+        try AdminService.setDescription(project, to: "Notes for the team")
         XCTAssertEqual(project.projectDescription, "Notes for the team")
     }
 

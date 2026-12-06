@@ -141,6 +141,7 @@ struct TimelineView: View {
                         .padding(.bottom, 24)
                         .frame(minWidth: viewport.size.width, minHeight: viewport.size.height, alignment: .topLeading)
                     }
+                    .background(Appearance.background)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chartWidth = $0 }
             }
@@ -159,6 +160,8 @@ struct TimelineView: View {
                 inspector(for: selected)
             }
         }
+        // Paint the app's theme behind the chart, so the detail column does not show the system black.
+        .background(Appearance.background.ignoresSafeArea())
         .focusedSceneValue(\.selectedItem, selected.map {
             ItemRef(id: $0.id, itemKey: $0.itemKey, summary: $0.summary, status: $0.status)
         })
@@ -172,6 +175,13 @@ struct TimelineView: View {
     // MARK: - Toolbar
 
     private var toolbarBar: some View {
+        // Scrolls sideways in narrow (portrait) widths instead of squeezing labels onto several lines.
+        ScrollView(.horizontal, showsIndicators: false) {
+            toolbarRow
+        }
+    }
+
+    private var toolbarRow: some View {
         HStack(spacing: 16) {
             Picker("Scale", selection: scaleBinding) {
                 ForEach(TimelineScale.allCases) { Text($0.label).tag($0) }
@@ -193,6 +203,8 @@ struct TimelineView: View {
                         Text(status.description)
                             .font(Appearance.base(.caption))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                 }
             }

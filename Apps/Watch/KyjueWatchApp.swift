@@ -8,11 +8,11 @@ struct KyjueWatchApp: App {
     @MainActor
     init() {
         do {
-            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, Sprint.self)
+            container = try KyjueSchema.makeContainer()
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
-        PreviewSampleData.seedIfNeeded(in: container.mainContext)
+        PreviewSampleData.seedIfNeeded(in: container.mainContext, name: "Kyjue Watch")
     }
 
     var body: some Scene {

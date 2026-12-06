@@ -12,10 +12,8 @@ struct RootView: View {
     var body: some View {
         Group {
             if session.current != nil {
+                // iPad gets its gear inside MainNavigationView's toolbar, so it is not added here.
                 MainNavigationView()
-                    #if os(iOS)
-                    .toolbar { settingsButton }
-                    #endif
             } else if users.isEmpty {
                 FirstRunView()
                     .toolbar { settingsButton }
@@ -34,9 +32,18 @@ struct RootView: View {
         .navigationTitle("")
     }
 
+    private var platformGearPlacement: ToolbarItemPlacement {
+        #if os(macOS)
+        .primaryAction
+        #else
+        .topBarLeading
+        #endif
+    }
+
     @ToolbarContentBuilder
     private var settingsButton: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+        // Mac keeps the gear on the trailing side; iPad puts it at the top left, as the user asked.
+        ToolbarItem(placement: platformGearPlacement) {
             #if os(macOS)
             SettingsLink { Label("Settings", systemImage: "gearshape") }
                 .help("Settings")

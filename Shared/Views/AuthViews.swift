@@ -60,6 +60,7 @@ struct LoginView: View {
                 .onSubmit { signIn() }
             SecureField("Password or access token", text: $secret)
                 .textContentType(.password)
+                .submitLabel(.go)
                 .onSubmit { signIn() }
             Toggle("Remember me", isOn: $rememberMe)
                 #if os(macOS)
