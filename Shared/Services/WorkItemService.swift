@@ -129,6 +129,15 @@ enum WorkItemService {
         return true
     }
 
+    /// Records a rejection by the named approver and returns the item to In Progress. Returns false when not allowed.
+    @discardableResult
+    static func reject(_ item: WorkItem, context: ModelContext) -> Bool {
+        guard item.approvedAt == nil, canApprove(item) else { return false }
+        record(field: "Approval", from: "Pending", to: "Rejected by \(currentUser)", on: item, context: context)
+        _ = changeStatus(of: item, to: .inProgress, context: context)
+        return true
+    }
+
     static func canApprove(_ item: WorkItem) -> Bool {
         let approver = item.approver.trimmed
         return !approver.isEmpty && currentUser.caseInsensitiveCompare(approver) == .orderedSame

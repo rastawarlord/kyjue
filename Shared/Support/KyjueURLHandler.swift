@@ -30,6 +30,8 @@ enum KyjueURLHandler {
             outcome = createAgentAccount(query, context: context)
         case "assign":
             outcome = assign(query, context: context)
+        case "change-request":
+            outcome = makeChangeRequest(query, context: context)
         #endif
         default:
             outcome = .ignored
@@ -107,6 +109,20 @@ enum KyjueURLHandler {
         }
         WorkItemService.change(item, \.assignee, to: owner, field: "assignee", context: context)
         return .assigned(item: key, to: owner)
+    }
+
+    /// Debug only. Makes an item a Change Request and names its approver, for the approval queue.
+    private static func makeChangeRequest(_ query: [String: String], context: ModelContext) -> Outcome {
+        guard let key = query["item"], let approver = query["approver"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !approver.isEmpty else {
+            return .rejected(reason: "change-request needs item and approver")
+        }
+        guard let item = findItem(key, context: context) else {
+            return .rejected(reason: "no item \(key)")
+        }
+        WorkItemService.change(item, \.type, to: .changeRequest, field: "Type", context: context)
+        WorkItemService.setApprover(approver, of: item, context: context)
+        return .assigned(item: key, to: approver)
     }
 
     private static func administrator(in context: ModelContext) throws -> AppUser? {

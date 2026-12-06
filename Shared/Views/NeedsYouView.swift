@@ -41,6 +41,16 @@ struct NeedsYouView: View {
         .background(Appearance.background.ignoresSafeArea())
         .preferredColorScheme(Appearance.colorScheme)
         .navigationTitle("Needs You")
+        .toolbar {
+            // The approval queue: Change Requests waiting for their approver.
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    ApprovalQueueView(project: project)
+                } label: {
+                    Label("Approvals \(ApprovalQueueRules.pending(in: project.items).count)", systemImage: "checkmark.seal")
+                }
+            }
+        }
     }
 }
 
