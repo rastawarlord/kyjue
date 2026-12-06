@@ -11,8 +11,9 @@ import OSLog
 enum BackupService {
     static let format = "kyjue-backup"
     /// Version 2 adds app settings, dependency links, sort order, watchers, and sprint-to-program links.
-    /// Version 1 files can still be restored; the new fields are optional.
-    static let currentVersion = 2
+    /// Version 3 adds the archived flag on items, the Timeline OBE answer on accounts, and close statements.
+    /// Version 1 and 2 files can still be restored; the new fields are optional.
+    static let currentVersion = 3
     static let filePrefix = "kyjue-backup-"
     private static let log = Logger(subsystem: "org.kyjue", category: "backup")
 
@@ -80,14 +81,13 @@ enum BackupService {
         reloadAppearance: Bool = true
     ) throws -> RestoreReport {
         try AdminService.requireAdministrator()
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let document = try decoder.decode(BackupDocument.self, from: Data(contentsOf: url))
-        guard document.format == format, (1...currentVersion).contains(document.version) else {
-            throw AdminError.unsupportedBackup
-        }
+        let document = try load(url)
 
         var report = RestoreReport()
+        // Archived and OBE or Canceled items follow the choice made in RestoreArchivedSheet. Other items are unchanged.
+        let affectedTotal = archivedAndClosedCount(inDocument: document).total
+        report.restoredAsArchived = options.archivedAndClosedItems == .restoreAsArchived ? affectedTotal : 0
+        report.skippedArchivedOrClosed = options.archivedAndClosedItems == .skip ? affectedTotal : 0
         var projectIDMap: [String: String] = [:]
         let existingKeys = Set(try context.fetch(FetchDescriptor<Project>()).map(\.key))
 
@@ -96,7 +96,7 @@ enum BackupService {
                 let keyIsFree = !existingKeys.contains(backup.key)
                 let keepName = options.keepOriginalNames && keyIsFree
                 let name = keepName ? backup.name : "\(backup.name) (restored)"
-                let project = try restoreProject(backup, name: name, context: context)
+                let project = try restoreProject(backup, name: name, context: context, archivedAndClosed: options.archivedAndClosedItems)
                 projectIDMap[backup.id.uuidString] = project.id.uuidString
                 report.projects.append(name)
                 if !keepName { report.copies.append(name) }
@@ -132,8 +132,37 @@ enum BackupService {
         return report
     }
 
+    /// Reads and checks a backup file. Used by restore and by the restore sheet's count, so both agree.
+    private static func load(_ url: URL) throws -> BackupDocument {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let document = try decoder.decode(BackupDocument.self, from: Data(contentsOf: url))
+        guard document.format == format, (1...currentVersion).contains(document.version) else {
+            throw AdminError.unsupportedBackup
+        }
+        return document
+    }
+
+    /// Counts the archived and OBE or Canceled items in a backup file. Changes nothing. Shown before a restore.
+    static func archivedAndClosedCount(in url: URL) throws -> ArchivedAndClosedCount {
+        archivedAndClosedCount(inDocument: try load(url))
+    }
+
+    static func archivedAndClosedCount(inDocument document: BackupDocument) -> ArchivedAndClosedCount {
+        var count = ArchivedAndClosedCount()
+        for item in document.projects.flatMap(\.items) where item.isArchivedOrClosed {
+            if item.archived == true { count.archived += 1 } else { count.closed += 1 }
+        }
+        return count
+    }
+
     /// Builds one project and everything in it. Returns the new project.
-    private static func restoreProject(_ backup: ProjectBackup, name: String, context: ModelContext) throws -> Project {
+    private static func restoreProject(
+        _ backup: ProjectBackup,
+        name: String,
+        context: ModelContext,
+        archivedAndClosed choice: ArchivedAndClosedChoice
+    ) throws -> Project {
         let project = Project(name: name, key: backup.key, category: backup.category, lead: backup.lead, projectDescription: backup.description)
         project.createdAt = backup.createdAt
         project.requiresChangeRequestApproval = backup.requiresChangeRequestApproval
@@ -163,6 +192,10 @@ enum BackupService {
         var itemsByKey: [String: WorkItem] = [:]
         var highest = 0
         for itemBackup in backup.items {
+            // Numbers are reserved even for skipped items, so no later item reuses one.
+            highest = max(highest, itemBackup.numericId)
+            let affected = itemBackup.isArchivedOrClosed
+            if affected && choice == .skip { continue }
             let item = WorkItem(
                 itemKey: itemBackup.itemKey,
                 numericId: itemBackup.numericId,
@@ -179,6 +212,8 @@ enum BackupService {
             )
             item.resolution = WorkItemResolution(rawValue: itemBackup.resolution) ?? .none
             item.resolutionDate = itemBackup.resolutionDate
+            // Restored as archived: kept and hidden. Every other item is restored unarchived, as before.
+            item.archived = affected
             item.closeStatement = itemBackup.closeStatement ?? ""
             item.createdAt = itemBackup.createdAt
             item.updatedAt = itemBackup.updatedAt
@@ -196,7 +231,6 @@ enum BackupService {
             }
             context.insert(item)
             itemsByKey[itemBackup.itemKey] = item
-            highest = max(highest, itemBackup.numericId)
 
             for commentBackup in itemBackup.comments {
                 let comment = ItemComment(body: commentBackup.body, author: commentBackup.author)
@@ -283,6 +317,25 @@ struct RestoreOptions: Sendable {
     /// Keep the original name when no project with the same key exists. Off means always add a "(restored)" copy.
     var keepOriginalNames = true
     var restoreSettings = true
+    /// What happens to archived and OBE or Canceled items. Chosen in RestoreArchivedSheet; ignored when the backup has none.
+    var archivedAndClosedItems: ArchivedAndClosedChoice = .restoreAsArchived
+}
+
+/// What a restore does with archived and OBE or Canceled items. The restore sheet is the only place that picks it.
+enum ArchivedAndClosedChoice: String, CaseIterable, Sendable {
+    /// Restored with the archived flag set: kept, hidden, and listed in the Administrator panel's Archived section. The default.
+    case restoreAsArchived
+    /// Left out of the restore. Items that pointed at a skipped parent are restored without that parent; links to them are left out.
+    case skip
+}
+
+/// How many archived and OBE or Canceled items a backup holds. An item is counted once: archived items are never counted again as closed.
+struct ArchivedAndClosedCount: Equatable, Sendable {
+    /// Items with the archived flag set.
+    var archived = 0
+    /// OBE or Canceled items that are not archived.
+    var closed = 0
+    var total: Int { archived + closed }
 }
 
 /// What a restore did, shown to the administrator.
@@ -291,11 +344,17 @@ struct RestoreReport: Equatable, Sendable {
     var copies: [String] = []
     var settingsRestored = false
     var accountsNotRestored: [String] = []
+    /// Archived and OBE or Canceled items restored with the archived flag set.
+    var restoredAsArchived = 0
+    /// Archived and OBE or Canceled items left out because the user chose Skip.
+    var skippedArchivedOrClosed = 0
 
     var summary: String {
         var lines: [String] = []
         lines.append(projects.isEmpty ? "No projects were in the backup." : "Restored: \(projects.joined(separator: ", ")).")
         if !copies.isEmpty { lines.append("Added as copies because the key was already in use: \(copies.joined(separator: ", ")).") }
+        if restoredAsArchived > 0 { lines.append("Archived or closed items restored as archived (hidden): \(restoredAsArchived).") }
+        if skippedArchivedOrClosed > 0 { lines.append("Archived or closed items skipped: \(skippedArchivedOrClosed).") }
         lines.append(settingsRestored ? "App settings were restored." : "App settings were not restored.")
         if !accountsNotRestored.isEmpty {
             lines.append("Accounts not restored (passwords are never in a backup). Create them again in Settings → Users: \(accountsNotRestored.joined(separator: ", ")).")
@@ -441,6 +500,8 @@ struct ItemBackup: Codable {
     let dueDate: Date?
     /// Version 3 and later. Absent in older backups.
     let closeStatement: String?
+    /// Version 3 and later. Absent in older backups, which means not archived.
+    let archived: Bool?
     let targetStart: Date?
     let targetEnd: Date?
     let parentKey: String?
@@ -473,6 +534,7 @@ struct ItemBackup: Codable {
         updatedAt = item.updatedAt
         dueDate = item.dueDate
         closeStatement = item.closeStatement
+        archived = item.archived
         targetStart = item.targetStart
         targetEnd = item.targetEnd
         parentKey = item.parent?.itemKey
@@ -481,6 +543,11 @@ struct ItemBackup: Codable {
         typeFields = ItemBackup.typeFields(of: item)
         comments = includeComments ? item.comments.sorted { $0.createdAt < $1.createdAt }.map(CommentBackup.init) : []
         activity = includeHistory ? item.activityLogs.sorted { $0.timestamp < $1.timestamp }.map(ActivityBackup.init) : []
+    }
+
+    /// True for archived items and for OBE or Canceled items. The restore sheet asks about these.
+    var isArchivedOrClosed: Bool {
+        archived == true || status == WorkItemStatus.obe.rawValue || status == WorkItemStatus.canceled.rawValue
     }
 
     static func typeFields(of item: WorkItem) -> [String: String] {
@@ -549,6 +616,9 @@ struct UserBackup: Codable {
     let isActive: Bool
     let createdAt: Date
     let logoAnimationEnabled: Bool?
+    /// Version 3 and later. The account's answer to the Timeline question about OBE and Canceled items.
+    /// nil means not answered yet. Stored for reference; restore does not apply it.
+    let showOBEAndCanceledOnTimeline: Bool?
 
     init(_ user: AppUser) {
         username = user.username
@@ -557,5 +627,6 @@ struct UserBackup: Codable {
         isActive = user.isActive
         createdAt = user.createdAt
         logoAnimationEnabled = user.logoAnimationEnabled
+        showOBEAndCanceledOnTimeline = user.showOBEAndCanceledOnTimeline
     }
 }

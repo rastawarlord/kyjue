@@ -22,6 +22,7 @@ struct AdminPanelView: View {
     @State private var pendingKeepNames = true
     @State private var restoreSettings = true
     @State private var restoring: WorkItem?
+    @State private var archivedPrompt: ArchivedRestorePrompt?
 
     var body: some View {
         Form {
@@ -55,6 +56,12 @@ struct AdminPanelView: View {
         }
         .sheet(item: $restoring) { item in
             ArchiveRestoreSheet(item: item)
+        }
+        .sheet(item: $archivedPrompt) { prompt in
+            RestoreArchivedSheet(fileName: prompt.url.lastPathComponent, counts: prompt.counts) { choice in
+                archivedPrompt = nil
+                performRestore(prompt.url, keepNames: prompt.keepNames, archivedAndClosed: choice)
+            }
         }
         .onAppear {
             purgeExpiredArchives()
@@ -296,7 +303,26 @@ struct AdminPanelView: View {
         guard let url = pendingRestore else { return }
         pendingRestore = nil
         do {
-            let options = RestoreOptions(keepOriginalNames: pendingKeepNames, restoreSettings: restoreSettings)
+            let counts = try BackupService.archivedAndClosedCount(in: url)
+            if counts.total > 0 {
+                // Ask first. RestoreArchivedSheet picks the option, and performRestore runs the restore.
+                archivedPrompt = ArchivedRestorePrompt(url: url, counts: counts, keepNames: pendingKeepNames)
+                return
+            }
+            performRestore(url, keepNames: pendingKeepNames, archivedAndClosed: .restoreAsArchived)
+        } catch {
+            message = "Restore failed: \(error.localizedDescription)"
+            refresh()
+        }
+    }
+
+    private func performRestore(_ url: URL, keepNames: Bool, archivedAndClosed: ArchivedAndClosedChoice) {
+        do {
+            let options = RestoreOptions(
+                keepOriginalNames: keepNames,
+                restoreSettings: restoreSettings,
+                archivedAndClosedItems: archivedAndClosed
+            )
             let report = try BackupService.restore(from: url, options: options, context: modelContext)
             message = report.summary
         } catch {
