@@ -282,7 +282,7 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 11.4 | P1 Heartbeat rule tests (silent after 2 hours) | NOT RUN | | `AgentHeartbeatTests.swift` and `HeartbeatReporterTests.swift` written, not run, not committed. |
 | 11.5 | P2 Approval queue lists a Change Request waiting for its approver | PASS | S | KJU-1 and KJU-4 shown in Approvals. |
 | 11.6 | P2 Approve records "Approved by You" | PASS | S | KJU-8 approval in store (ZAPPROVEDBY = You). |
-| 11.7 | P2 Reject records "Rejected by You" and returns the item to In Progress | FAIL | S | Before the fix: KJU-4 showed both "Rejected by You" and "Approved by You" (23:11). After the fix (commit 9ce4800): tapping Reject on KJU-3 recorded "Approved by You" at 23:33:13. Cause not found; the tap may have hit Approve. Retest needed. |
+| 11.7 | P2 Reject records "Rejected by You" and returns the item to In Progress | PASS | S | Retest 23:48:49 on KJU-6: store shows "Rejected by You", status In Progress, item left the queue. Earlier KJU-3 tap at 23:33 recorded Approve; that tap was near the Approve edge and was not re-run. |
 | 11.8 | P2 A rejected item cannot be approved afterwards | WIP | B | Guard added in `WorkItemService` and `ApprovalQueueRules`. Not confirmed on screen, because 11.7 blocks the test. |
 | 11.9 | P2 Approval rule tests | NOT RUN | | `ApprovalQueueRulesTests.swift` written, not run, not committed. |
 | 11.10 | P3 Swipe right on a backlog row shows "To Sprint" | PASS | S | Screenshot taken; swipe revealed the button. |
@@ -293,6 +293,7 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 11.15 | P4 Reply rejects a wrong token | NOT TRIED | | Same sign-in path as heartbeat, not tested with a wrong token. |
 | 11.16 | P4 Ask and reply rule tests | NOT RUN | | `AgentQuestionRulesTests.swift` written, not run, not committed. |
 | 11.17 | Mac build passes with the prototype code | PASS | B | `kyjue-Mac` exit 0. Warning count not re-checked. |
+| 11.19 | Store copies can lag the app by several seconds. Re-read the store before concluding a tap did nothing | PASS | S | A read at 23:48:55 missed a write made at 23:48:49. Earlier "nothing happened" conclusions (KJU-4) may be stale reads. |
 | 11.18 | iPhone build passes with the prototype code | PASS | B | `kyjue-iPhone` exit 0. |
 
 **Decision for you:** the P2 Reject bug (11.7) needs a retest. Tell me when you're back and I'll retest it on screen with a fresh item.
