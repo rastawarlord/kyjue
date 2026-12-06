@@ -94,12 +94,17 @@ struct KanbanBoardView: View {
     @State private var liftedCardID: UUID?
 
     private let columns: [WorkItemStatus] = [.todo, .blocked, .inProgress, .review, .done]
-    /// Extra columns for OBE and Canceled cards. Shown only while "Show OBE and Canceled" applies.
-    private let closedColumns: [WorkItemStatus] = [.obe, .canceled]
     /// The chip applies only when there is a current (active) sprint. Without one, it is hidden and has no effect.
     private var hasActiveSprint: Bool { SprintService.activeSprint(in: project) != nil }
     private var showingOBE: Bool { showOBEAndCanceled && hasActiveSprint }
-    private var boardColumns: [WorkItemStatus] { showingOBE ? columns + closedColumns : columns }
+    /// The statuses whose cards a column shows. While OBE and Canceled are shown, the Done column also shows those cards.
+    private func statuses(in column: WorkItemStatus) -> [WorkItemStatus] {
+        column == .done && showingOBE ? [.done, .obe, .canceled] : [column]
+    }
+    /// A closed card (OBE or Canceled) dropped into Done stays closed. Only "Move to" reopens it.
+    private func dropKeepsClosed(_ item: WorkItem, into status: WorkItemStatus) -> Bool {
+        status == .done && (item.status == .obe || item.status == .canceled)
+    }
     /// Work-in-progress limits per column. Columns over their limit are flagged.
     private let wipLimits: [WorkItemStatus: Int] = [.inProgress: 3]
     /// Lane titles sit in the lane header row, so the columns start at the left edge.
@@ -112,7 +117,7 @@ struct KanbanBoardView: View {
 
     /// Recomputed on every render, so a change in Settings → Board takes effect at once.
     private var columnWidth: CGFloat {
-        max(widthStyle.minColumnWidth, availableWidth / CGFloat(max(boardColumns.count, 1)))
+        max(widthStyle.minColumnWidth, availableWidth / CGFloat(max(columns.count, 1)))
     }
 
     // MARK: - Data
@@ -190,7 +195,7 @@ struct KanbanBoardView: View {
                     }
                     if lanes.isEmpty {
                         ContentUnavailableView("No work items", systemImage: "tray", description: Text("Create an item with the + button, or change the filters."))
-                            .frame(width: laneTitleWidth + columnWidth * CGFloat(boardColumns.count))
+                            .frame(width: laneTitleWidth + columnWidth * CGFloat(columns.count))
                             .padding(.top, 60)
                     }
                 }
@@ -555,7 +560,7 @@ struct KanbanBoardView: View {
 
     private var columnHeaderRow: some View {
         HStack(spacing: 0) {
-            ForEach(boardColumns) { status in
+            ForEach(columns) { status in
                 columnHeader(status)
             }
         }
@@ -564,7 +569,8 @@ struct KanbanBoardView: View {
     }
 
     private func columnHeader(_ status: WorkItemStatus) -> some View {
-        let count = visibleItems.filter { $0.status == status }.count
+        let members = statuses(in: status)
+        let count = visibleItems.filter { members.contains($0.status) }.count
         let limit = wipLimits[status]
         let overLimit = limit.map { count > $0 } ?? false
         return VStack(alignment: .leading, spacing: 6) {
@@ -602,7 +608,7 @@ struct KanbanBoardView: View {
             if !collapsed {
                 HStack(alignment: .top, spacing: 0) {
                     Color.clear.frame(width: laneTitleWidth)
-                    ForEach(boardColumns) { status in
+                    ForEach(columns) { status in
                         cell(lane: lane, status: status)
                     }
                 }
@@ -638,10 +644,11 @@ struct KanbanBoardView: View {
     }
 
     private func cell(lane: SwimlaneGroup, status: WorkItemStatus) -> some View {
-        let cards = lane.items.filter { $0.status == status }.sorted(by: Self.boardOrder)
+        let members = statuses(in: status)
+        let cards = lane.items.filter { members.contains($0.status) }.sorted(by: Self.boardOrder)
         let key = "\(lane.id)|\(status.rawValue)"
         let limit = wipLimits[status]
-        let columnCount = visibleItems.filter { $0.status == status }.count
+        let columnCount = visibleItems.filter { members.contains($0.status) }.count
         let overLimit = limit.map { columnCount > $0 } ?? false
         return VStack(spacing: 8) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, item in
@@ -755,7 +762,7 @@ struct KanbanBoardView: View {
             let name = lane.id.hasPrefix("assignee-") ? String(lane.id.dropFirst("assignee-".count)) : ""
             item.assignee = name
         }
-        if item.status != status {
+        if item.status != status && !dropKeepsClosed(item, into: status) {
             let moved = WorkItemService.changeStatus(of: item, to: status, context: modelContext)
             if !moved {
                 blockedMessage = WorkItemRules.doneBlockedMessage(for: item, target: status)
@@ -855,6 +862,8 @@ struct KanbanBoardView: View {
             let item = project.items.first(where: { $0.id == uuid })
         else { return false }
 
+        // A closed card dropped into Done stays closed; this drop path does not reorder cards.
+        if dropKeepsClosed(item, into: status) { return true }
         move(item, to: status)
         return true
     }
