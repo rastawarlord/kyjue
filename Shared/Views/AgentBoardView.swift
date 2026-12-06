@@ -48,6 +48,15 @@ struct AgentBoardView: View {
         .background(Appearance.background.ignoresSafeArea())
         .preferredColorScheme(Appearance.colorScheme)
         .navigationTitle("Agents")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    ActivityFeedView(project: project)
+                } label: {
+                    Label("Activity", systemImage: "clock.arrow.circlepath")
+                }
+            }
+        }
     }
 
     private func header(for name: String, count: Int) -> some View {
