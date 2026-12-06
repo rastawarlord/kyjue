@@ -307,9 +307,9 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 12.3 | Registry check (`skills show --json`) | WIP | | This CLI version has no `show` command. Provenance verified from source repo and licence instead. |
 | 12.4 | skills.sh security audit (Snyk, Socket, Gen) for each skill | NOT TRIED | | The CLI did not return audit results. Unverified. |
 | 12.5 | Risky-pattern scan of installed skill files | PASS | F | No secrets, no eval, no encoded payloads. xcuitest-skill docs show curl with env-var credentials as examples only. |
-| 12.6 | **Decision:** commit `.claude/skills/` and `skills-lock.json` to the public repo | NEEDS YOU | | Kept untracked until you decide. |
+| 12.6 | Commit `.claude/skills/` and `skills-lock.json` to the public repo | PASS | F | Owner said yes on 2026-12-06. Committed with the seven skills. `skills-lock.json` also lists find-skills, whose folder `.agents/` is still untracked. |
 | 12.7 | Agent org: 4 Directors, 13 staff, existing agents wired into the chain | PASS | F | 23 Kyjue agent files have a chain-of-command section. Org chart in `docs/agents/org-chart.md`, committed `32074e5`. |
 | 12.8 | Ask-an-agent phone check (11.13) | WIP | | Deferred by Owner to tomorrow afternoon. |
-| 12.9 | Force unwrap in production code | FAIL | F | `Shared/Support/Appearance.swift:269`: `Self.defaultPalettes[.light]!`. CLAUDE.md says no force unwraps. Not fixed; awaiting your go-ahead. |
-| 12.10 | `try?` in save paths carry the tech-debt marker | FAIL | F | 27 `try?` uses in 14 files have no `TODO(tech-debt)` marker. Two are save paths: `Shared/Services/ProjectRecents.swift:16` and `Apps/Mac/KyjueMacSettings.swift:52`. Not fixed. |
+| 12.9 | Force unwrap in production code | PASS | B, F | Fixed: `Appearance.swift` uses a last-resort palette that matches Light. Re-scan finds 0 force unwraps in Shared/ and Apps/. Mac and iPhone builds exit 0. |
+| 12.10 | `try?` in save paths carry the tech-debt marker | PASS | B, F | Fixed by logging, not by marker: `ProjectRecents.swift` and `KyjueMacSettings.swift` now use do/catch with Logger. Re-scan finds 0 save-path `try?`. Other `try?` uses (25) are not save paths and are unchanged. |
 | 12.11 | Warning audit finished (0.7, 9.3, 12.9, 12.10) | PASS | B, F | Report in this section. |
