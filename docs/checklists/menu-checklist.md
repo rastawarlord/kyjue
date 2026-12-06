@@ -24,7 +24,7 @@ Evidence key: `B` = build succeeded, `T` = unit test passed, `F` = read the code
 | 0.4 | Commits use Conventional Commits, with both trailer lines | PASS | F | Checked in `9ed12e7` and `4483f78`. |
 | 0.5 | `CLAUDE.md` stays git-ignored | PASS | F | `git check-ignore` run earlier. |
 | 0.6 | Secret scan runs on every changed file before each commit | PASS | F | Done for each commit this session. |
-| 0.7 | Zero-warning build (Kyjue code only) | PASS | B | Last build: no Kyjue warnings. |
+| 0.7 | Zero-warning build (Kyjue code only) | PASS | B | 2026-12-06 clean builds: kyjue-Mac exit 0 and kyjue-iPhone exit 0. Kyjue-source warnings: 0 on both. The only warning lines are AppIntents metadata messages from Apple's tool. |
 | 0.8 | Testing deferred until you asked, then the 80% plan | WIP | | You asked for it on 2026-12-05. See section 2. |
 | 0.9 | The testing reference is kept in git and locally | NOT TRIED | | `docs/AI_Automated_Testing_Strategy.md` is still untracked. |
 
@@ -244,7 +244,7 @@ You asked for verbose settings with every configuration you want. Current settin
 |---|---|---|---|---|
 | 9.1 | macOS build and unit tests on push to main | PASS | F | Last run succeeded (`47497957677`). |
 | 9.2 | Zero Kyjue warnings required in the build | WIP | F | Added in `macos-build.yml`. First run not seen yet. |
-| 9.3 | `try!`, `as!`, `print()` checks | WIP | F | Added in `code-rules.yml`. First run not seen yet. |
+| 9.3 | `try!`, `as!`, `print()` checks | WIP | F | Local scan 2026-12-06: 0 `try!`, 0 `as!`, 0 `print(` in Shared/ and Apps/. CI check in `code-rules.yml` not yet seen on a run. |
 | 9.4 | Backup format check on a made-up sample | PASS | B | `check_backup.py` passes the sample and fails a bad file. |
 | 9.5 | Unit tests run in CI with coverage report | NOT TRIED | | Add after the local run. |
 | 9.6 | UI tests in CI | NOT TRIED | | Deferred. |
@@ -288,7 +288,7 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 11.10 | P3 Swipe right on a backlog row shows "To Sprint" | PASS | S | Screenshot taken; swipe revealed the button. |
 | 11.11 | P3 "To Sprint" moves the item into the active sprint | PASS | S | KJU-3 listed under Sprint 1 in the store. |
 | 11.12 | P3 Backlog sprint rule tests | NOT RUN | | `BacklogSprintRulesTests.swift` written, not run, not committed. |
-| 11.13 | P4 Ask an agent: pick an agent, ask a question, saved as a comment addressed to it | WIP | B | Built. Not yet tapped on the phone. |
+| 11.13 | P4 Ask an agent: pick an agent, ask a question, saved as a comment addressed to it | WIP | B | Built. Owner deferred the phone check to tomorrow afternoon (2026-12-06). The picker did not open on my tap. |
 | 11.14 | P4 Agent reply via kyjue://reply lands as a comment from the agent | PASS | S | KJU-5 comment "Blocked" and "Blocked until KJU-6 is fixed." from kyjue-heartbeat in the store. The earlier timeout errors were reported but one reply was saved. |
 | 11.15 | P4 Reply rejects a wrong token | NOT TRIED | | Same sign-in path as heartbeat, not tested with a wrong token. |
 | 11.16 | P4 Ask and reply rule tests | NOT RUN | | `AgentQuestionRulesTests.swift` written, not run, not committed. |
@@ -297,3 +297,19 @@ Evidence key as above. `S` here means seen in the simulator or read from the sto
 | 11.18 | iPhone build passes with the prototype code | PASS | B | `kyjue-iPhone` exit 0. |
 
 **Decision for you:** the P2 Reject bug (11.7) needs a retest. Tell me when you're back and I'll retest it on screen with a fresh item.
+
+## 12. Skills, agents, and audit (2026-12-06)
+
+| ID | Item | Status | Evidence | Note |
+|---|---|---|---|---|
+| 12.1 | Seven approved skills installed, project scope, Claude Code | PASS | F | `npx skills list` shows swiftui-pro, swiftdata-pro, swift-testing-pro, xcuitest-skill, accessibility-audit, ios-accessibility-skill, swiftui-expert-skill. Files in `.claude/skills/`. |
+| 12.2 | Licence and archive check for each source repo | PASS | F | `gh api`: all MIT, none archived. fal3 moved to fal3/swift-apple-skills, also MIT. |
+| 12.3 | Registry check (`skills show --json`) | WIP | | This CLI version has no `show` command. Provenance verified from source repo and licence instead. |
+| 12.4 | skills.sh security audit (Snyk, Socket, Gen) for each skill | NOT TRIED | | The CLI did not return audit results. Unverified. |
+| 12.5 | Risky-pattern scan of installed skill files | PASS | F | No secrets, no eval, no encoded payloads. xcuitest-skill docs show curl with env-var credentials as examples only. |
+| 12.6 | **Decision:** commit `.claude/skills/` and `skills-lock.json` to the public repo | NEEDS YOU | | Kept untracked until you decide. |
+| 12.7 | Agent org: 4 Directors, 13 staff, existing agents wired into the chain | PASS | F | 23 Kyjue agent files have a chain-of-command section. Org chart in `docs/agents/org-chart.md`, committed `32074e5`. |
+| 12.8 | Ask-an-agent phone check (11.13) | WIP | | Deferred by Owner to tomorrow afternoon. |
+| 12.9 | Force unwrap in production code | FAIL | F | `Shared/Support/Appearance.swift:269`: `Self.defaultPalettes[.light]!`. CLAUDE.md says no force unwraps. Not fixed; awaiting your go-ahead. |
+| 12.10 | `try?` in save paths carry the tech-debt marker | FAIL | F | 27 `try?` uses in 14 files have no `TODO(tech-debt)` marker. Two are save paths: `Shared/Services/ProjectRecents.swift:16` and `Apps/Mac/KyjueMacSettings.swift:52`. Not fixed. |
+| 12.11 | Warning audit finished (0.7, 9.3, 12.9, 12.10) | PASS | B, F | Report in this section. |

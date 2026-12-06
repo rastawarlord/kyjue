@@ -20,7 +20,7 @@ Model: a corporation with a military-style chain of command. Orders go down one 
 | kyjue-director-product | 1 (backup), 3 (Home), 4 (Board), 5 (Backlog), 6 (Settings), 7 (Timeline), 8 (Admin) | kyjue-backup-checker, kyjue-home-checker, kyjue-board-checker, kyjue-backlog-checker, kyjue-settings-checker, kyjue-timeline-checker, kyjue-reviewer (existing: reviews changes) |
 | kyjue-director-field | 11 (prototypes), iPhone and agent link checks | kyjue-sim-driver, kyjue-agent-link-tester, kyjue-prototype-tester, kyjue-heartbeat (existing: silent-agent monitor) |
 
-Existing agents without a Director yet: kyjue-epic-writer and kyjue-story-writer (writing tickets for the Owner). They report to the Commander directly until a Director for planning exists.
+Existing agents: kyjue-developer reports to kyjue-director-release, kyjue-reviewer to kyjue-director-product, kyjue-heartbeat to kyjue-director-field. kyjue-epic-writer and kyjue-story-writer report to the Commander directly until a planning Director exists.
 
 ## Standing rules
 
