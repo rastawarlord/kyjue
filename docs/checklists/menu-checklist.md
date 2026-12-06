@@ -178,7 +178,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 5.8 | Rollover: unfinished work goes to the top of the next sprint | PASS | T | `testClosingASprintRollsUnfinishedWorkIntoTheNextSprintAndKeepsDoneWorkBehind`. |
 | 5.9 | No room in the PI sends unfinished work to the Backlog | PASS | T | `testClosingASprintWithNoRoomLeftInThePIMovesOpenWorkToTheBacklog`. |
 | 5.10 | Filter and sort the Backlog (by type, priority, assignee) | NOT TRIED | | Not built. Decision needed on which filters. |
-| 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | B | User decided 2026-12-06: all filters and sensible sorts. Built: filters for type, priority, status, assignee, sprint, epic, label, due date; sorts add title, assignee, due date, recently updated. Build passes, 0 Kyjue warnings. On-screen check next. |
+| 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | S | On screen 2026-12-06: Assignee filter (only KJU-1 for rasta), Clear restores all 8, all 8 sort options listed. Filter menus for Type, Priority, Status, Sprint, Epic, Label, and Due are present; each one not yet tested on screen. |
 | 5.12 | Backlog works in light, dark, and high contrast | NOT TRIED | | |
 | 5.13 | Backlog empty state | NOT TRIED | | |
 
