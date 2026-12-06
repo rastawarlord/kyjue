@@ -49,7 +49,12 @@ struct KyjueMacSettings: View {
                         get: { actor.logoAnimationEnabled },
                         set: { newValue in
                             actor.logoAnimationEnabled = newValue
-                            try? modelContext.save()
+                            do {
+                                try modelContext.save()
+                            } catch {
+                                Logger(subsystem: "org.kyjue", category: "settings")
+                                    .error("Saving the logo setting failed: \(error.localizedDescription, privacy: .public)")
+                            }
                         }
                     ))
                     Text("The K in the top-left corner flickers like a flame. This setting is saved to your account and applies at every sign-in.")
