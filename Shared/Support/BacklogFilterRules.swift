@@ -39,7 +39,7 @@ struct BacklogFilter: Equatable {
     /// Whether the item passes every active filter. `now` is injected so the due windows are testable.
     func matches(_ item: WorkItem, now: Date = .now) -> Bool {
         // Archived items are hidden from the default lists (owner decision, 2026-12-06).
-        if item.archived { return false }
+        if !WorkItem.isVisible(item) { return false }
         if let type, item.type != type { return false }
         if let priority, item.priority != priority { return false }
         if let severity, item.severity != severity { return false }

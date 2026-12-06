@@ -8,7 +8,7 @@ struct AgentBoardView: View {
     let project: Project
 
     var body: some View {
-        let groups = AgentBoardRules.openByAssignee(project.items)
+        let groups = AgentBoardRules.openByAssignee(WorkItem.visible(project.items))
         Group {
             if groups.isEmpty {
                 ContentUnavailableView(

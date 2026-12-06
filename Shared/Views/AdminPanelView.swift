@@ -21,11 +21,13 @@ struct AdminPanelView: View {
     @State private var pendingRestore: URL?
     @State private var pendingKeepNames = true
     @State private var restoreSettings = true
+    @State private var restoring: WorkItem?
 
     var body: some View {
         Form {
             if let project {
                 projectSection(project)
+                archivedSection(project)
             } else {
                 Section("Project changes") {
                     Text("Create a project to make project changes.").foregroundStyle(.secondary)
@@ -51,7 +53,13 @@ struct AdminPanelView: View {
                 RenameProjectSheet(project: project)
             }
         }
-        .onAppear(perform: refresh)
+        .sheet(item: $restoring) { item in
+            ArchiveRestoreSheet(item: item)
+        }
+        .onAppear {
+            purgeExpiredArchives()
+            refresh()
+        }
         .alert("Delete this project?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) { deleteProject() }
             Button("Cancel", role: .cancel) {}
@@ -84,12 +92,43 @@ struct AdminPanelView: View {
                 }
             }
             LabeledContent("Key", value: project.key)
-            LabeledContent("Work items", value: "\(project.items.count)")
+            LabeledContent("Work items", value: "\(WorkItem.visible(project.items).count)")
             Button("Delete Project…", role: .destructive) { confirmingDelete = true }
         } header: {
             Text("Project changes")
         } footer: {
             Text("The key is fixed, so existing item keys stay valid.")
+        }
+    }
+
+    // MARK: - Archived items
+
+    /// Archived items (set when their sprint closes) are hidden everywhere else. This is the only place to restore them.
+    private func archivedSection(_ project: Project) -> some View {
+        let archived = project.items.filter(\.archived).sorted { $0.numericId < $1.numericId }
+        return Section {
+            if archived.isEmpty {
+                Text("No archived items.").foregroundStyle(.secondary)
+            } else {
+                ForEach(archived) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(item.itemKey).font(Appearance.base(.callout)).monospacedDigit()
+                            Text(item.summary).font(Appearance.base(.callout)).lineLimit(1)
+                            Spacer()
+                            Button("Restore from archive") { restoring = item }
+                        }
+                        Text(ArchiveRetentionRules.expiryText(for: item))
+                            .font(Appearance.base(.caption))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Archived")
+        } footer: {
+            Text("Archived items are hidden from every list, board, and count. Restoring one returns it to the open lists. \(ArchiveRetentionRules.permanentWarning)")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -282,6 +321,18 @@ struct AdminPanelView: View {
             onDeleted()
         } catch {
             message = "Delete failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Deletes archived items past their retention date. Runs each time the panel opens.
+    private func purgeExpiredArchives() {
+        do {
+            let deleted = try ArchiveRetentionService.purgeExpired(context: modelContext, actor: "System")
+            if deleted > 0 {
+                message = "Deleted \(deleted) expired archived items. This cannot be undone."
+            }
+        } catch {
+            message = "Retention cleanup failed: \(error.localizedDescription)"
         }
     }
 

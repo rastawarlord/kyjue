@@ -6,7 +6,7 @@ struct NeedsYouView: View {
     @Environment(\.modelContext) private var modelContext
     let project: Project
 
-    private var items: [WorkItem] { AgentBoardRules.needsYou(project.items) }
+    private var items: [WorkItem] { AgentBoardRules.needsYou(WorkItem.visible(project.items)) }
 
     var body: some View {
         Group {
@@ -47,7 +47,7 @@ struct NeedsYouView: View {
                 NavigationLink {
                     ApprovalQueueView(project: project)
                 } label: {
-                    Label("Approvals \(ApprovalQueueRules.pending(in: project.items).count)", systemImage: "checkmark.seal")
+                    Label("Approvals \(ApprovalQueueRules.pending(in: WorkItem.visible(project.items)).count)", systemImage: "checkmark.seal")
                 }
             }
         }

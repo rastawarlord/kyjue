@@ -30,7 +30,7 @@ private struct PhoneRoot: View {
     @Environment(\.modelContext) private var modelContext
 
     private var blocked: [BlockedItemSnapshot] {
-        projects.flatMap { BlockedSnapshotCoding.snapshot(of: $0.items) }
+        projects.flatMap { BlockedSnapshotCoding.snapshot(of: WorkItem.visible($0.items)) }
     }
 
     var body: some View {

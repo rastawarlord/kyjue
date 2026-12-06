@@ -39,6 +39,7 @@ enum SprintService {
     static func complete(_ sprint: Sprint, context: ModelContext, now: Date = .now) {
         guard sprint.state == .active else { return }
         sprint.state = .closed
+        sprint.closedAt = now
 
         let calendar = Calendar.current
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
@@ -92,8 +93,16 @@ enum SprintService {
         WorkItemService.record(field: "Sprint", from: old?.name ?? "Backlog", to: sprint?.name ?? "Backlog", on: item, context: context)
     }
 
+    /// The one sprint counting rule, used by progress and burndown. Every item counts except OBE and Canceled.
+    /// Archived items still count, so a closed sprint keeps its final numbers.
+    static func countedItems(in items: [WorkItem]) -> [WorkItem] {
+        items.filter { $0.status != .obe && $0.status != .canceled }
+    }
+
+    /// Done counts as complete. The total is the counted items (see `countedItems(in:)`).
     static func progress(of sprint: Sprint) -> (done: Int, total: Int) {
-        (sprint.items.filter { $0.status == .done }.count, sprint.items.count)
+        let counted = countedItems(in: sprint.items)
+        return (counted.filter { $0.status == .done }.count, counted.count)
     }
 
     // MARK: - Private

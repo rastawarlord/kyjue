@@ -14,6 +14,7 @@ struct WorkItemDetailView: View {
     @State private var question = ""
     @Query(sort: \AppUser.displayName) private var users: [AppUser]
     @State private var activitySegment: ActivitySegment = .comments
+    @State private var confirmingRestore = false
 
     enum ActivitySegment: String, CaseIterable, Identifiable {
         case comments = "Comments"
@@ -24,7 +25,7 @@ struct WorkItemDetailView: View {
 
     /// Sub-tasks: Stories and Tasks in the project. Other epic-child types: Epics. Never the item itself.
     private var parentCandidates: [WorkItem] {
-        (item.project?.items ?? [])
+        WorkItem.visible(item.project?.items ?? [])
             .filter { candidate in
                 candidate.id != item.id && (item.type == .subtask
                     ? WorkItemRules.subtaskParentTypes.contains(candidate.type)
@@ -74,6 +75,14 @@ struct WorkItemDetailView: View {
                 }
                 CommittedTextField(title: "Summary", value: item.summary) { newSummary in
                     WorkItemService.change(item, \.summary, to: newSummary, field: "Summary", context: modelContext)
+                }
+            }
+
+            if item.archived {
+                Section("Archive") {
+                    Label("Archived. Hidden from lists and counts.", systemImage: "archivebox")
+                        .foregroundStyle(.secondary)
+                    Button("Restore from archive") { confirmingRestore = true }
                 }
             }
 
@@ -177,6 +186,9 @@ struct WorkItemDetailView: View {
         .navigationTitle(item.itemKey)
         .inlineNavigationTitle()
         .focusedSceneValue(\.selectedItem, ItemRef(id: item.id, itemKey: item.itemKey, summary: item.summary, status: item.status))
+        .sheet(isPresented: $confirmingRestore) {
+            ArchiveRestoreSheet(item: item)
+        }
     }
 
     // MARK: - Labels

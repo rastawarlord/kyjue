@@ -9,7 +9,7 @@ struct WatchRootView: View {
 
     private var openItems: [WorkItem] {
         guard let project = projects.first else { return [] }
-        return project.items
+        return WorkItem.visible(project.items)
             .filter { $0.status != .done }
             .sorted { $0.numericId < $1.numericId }
     }

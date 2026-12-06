@@ -195,6 +195,17 @@ enum WorkItemService {
         return !approver.isEmpty && currentUser.caseInsensitiveCompare(approver) == .orderedSame
     }
 
+    /// Restores an archived item to the open lists. Its status is unchanged. If its sprint is closed,
+    /// it leaves that sprint for the Backlog. Each step is written to the item's activity log.
+    /// Not an undoable Change History entry: the history contract has no step that restores this flag.
+    static func restoreFromArchive(_ item: WorkItem, context: ModelContext) {
+        guard item.archived else { return }
+        if ArchiveRestoreRules.clearsSprint(for: item) {
+            SprintService.assign(item, to: nil, context: context)
+        }
+        change(item, \.archived, to: false, field: "Archived", context: context) { $0 ? "Archived" : "Active" }
+    }
+
     /// Sets the parent: a Story or Task for a sub-task, an Epic for other child types.
     static func setParent(_ parent: WorkItem?, of item: WorkItem, context: ModelContext) {
         guard item.parent?.id != parent?.id else { return }

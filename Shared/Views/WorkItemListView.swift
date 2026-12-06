@@ -88,19 +88,24 @@ struct WorkItemListView: View {
     @State private var confirmingDelete = false
     @State private var confirmingPermanentDelete = false
 
+    /// Items that are not archived. Every list, count, and picker here reads this, never `project.items`.
+    private var visibleItems: [WorkItem] {
+        WorkItem.visible(project.items)
+    }
+
     private var sortedItems: [WorkItem] {
         switch sort {
         case .id:
-            project.items.sorted { $0.numericId < $1.numericId }
+            visibleItems.sorted { $0.numericId < $1.numericId }
         case .priority:
-            project.items.sorted {
+            visibleItems.sorted {
                 let a = WorkItemPriority.allCases.firstIndex(of: $0.priority) ?? 0
                 let b = WorkItemPriority.allCases.firstIndex(of: $1.priority) ?? 0
                 return a == b ? $0.numericId < $1.numericId : a < b
             }
         case .severity:
             // Critical first, then High, Medium, Low; items with no severity go last.
-            project.items.sorted {
+            visibleItems.sorted {
                 switch ($0.severity, $1.severity) {
                 case let (a?, b?):
                     let ia = BugSeverity.allCases.firstIndex(of: a) ?? 0
@@ -112,25 +117,25 @@ struct WorkItemListView: View {
                 }
             }
         case .type:
-            project.items.sorted {
+            visibleItems.sorted {
                 let a = WorkItemType.allCases.firstIndex(of: $0.type) ?? 0
                 let b = WorkItemType.allCases.firstIndex(of: $1.type) ?? 0
                 return a == b ? $0.numericId < $1.numericId : a < b
             }
         case .newest:
-            project.items.sorted { $0.createdAt > $1.createdAt }
+            visibleItems.sorted { $0.createdAt > $1.createdAt }
         case .updated:
-            project.items.sorted { $0.updatedAt > $1.updatedAt }
+            visibleItems.sorted { $0.updatedAt > $1.updatedAt }
         case .title:
-            project.items.sorted { $0.summary.localizedCaseInsensitiveCompare($1.summary) == .orderedAscending }
+            visibleItems.sorted { $0.summary.localizedCaseInsensitiveCompare($1.summary) == .orderedAscending }
         case .assignee:
-            project.items.sorted {
+            visibleItems.sorted {
                 let a = $0.assignee.isEmpty ? "\u{FFFF}" : $0.assignee
                 let b = $1.assignee.isEmpty ? "\u{FFFF}" : $1.assignee
                 return a == b ? $0.numericId < $1.numericId : a.localizedCaseInsensitiveCompare(b) == .orderedAscending
             }
         case .dueDate:
-            project.items.sorted {
+            visibleItems.sorted {
                 switch ($0.dueDate, $1.dueDate) {
                 case let (a?, b?): return a == b ? $0.numericId < $1.numericId : a < b
                 case (_?, nil): return true
@@ -168,11 +173,11 @@ struct WorkItemListView: View {
 
     /// Choices for the filter menus, built from what is in this project.
     private var assigneeNames: [String] {
-        Set(project.items.map(\.assignee).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }).sorted()
+        Set(visibleItems.map(\.assignee).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }).sorted()
     }
 
     private var labelNames: [String] {
-        Set(project.items.flatMap(\.labels)).sorted()
+        Set(visibleItems.flatMap(\.labels)).sorted()
     }
 
     private var sprintsByDate: [Sprint] {
@@ -180,7 +185,7 @@ struct WorkItemListView: View {
     }
 
     private var epics: [WorkItem] {
-        project.items.filter { $0.type == .epic }.sorted { $0.numericId < $1.numericId }
+        visibleItems.filter { $0.type == .epic }.sorted { $0.numericId < $1.numericId }
     }
 
     private func matchesSearch(_ item: WorkItem) -> Bool {

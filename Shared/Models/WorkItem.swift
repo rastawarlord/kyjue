@@ -177,4 +177,18 @@ final class WorkItem {
     var childProgress: (done: Int, total: Int) {
         (children.filter { $0.status == .done }.count, children.count)
     }
+
+    /// Archived items are hidden on every screen that lists or counts work (owner decision, 2026-12-06).
+    /// OBE and Canceled items are hidden everywhere too, except on the current (active) sprint's board
+    /// when the user turns on "Show OBE and Canceled" (owner decision, 2026-12-06).
+    /// Use `visible(_:showingOBEAndCanceled:)` for any list, count, chart, or picker built from `project.items` or `sprint.items`.
+    static func isVisible(_ item: WorkItem, showingOBEAndCanceled: Bool = false) -> Bool {
+        if item.archived { return false }
+        guard item.status == .obe || item.status == .canceled else { return true }
+        return showingOBEAndCanceled && item.sprint?.state == .active
+    }
+
+    static func visible(_ items: [WorkItem], showingOBEAndCanceled: Bool = false) -> [WorkItem] {
+        items.filter { WorkItem.isVisible($0, showingOBEAndCanceled: showingOBEAndCanceled) }
+    }
 }

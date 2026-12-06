@@ -162,7 +162,7 @@ struct MainNavigationView: View {
     /// Count for the Needs You tab badge.
     private var needsYouCount: Int {
         guard let project = selectedProject else { return 0 }
-        return AgentBoardRules.needsYou(project.items).count
+        return AgentBoardRules.needsYou(WorkItem.visible(project.items)).count
     }
 
     /// Phone: the project picker is a sheet, because a popover would fight the sheet on the same flag.

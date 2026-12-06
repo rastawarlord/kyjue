@@ -7,7 +7,7 @@ struct ApprovalQueueView: View {
     @Environment(\.modelContext) private var modelContext
     let project: Project
 
-    private var items: [WorkItem] { ApprovalQueueRules.pending(in: project.items) }
+    private var items: [WorkItem] { ApprovalQueueRules.pending(in: WorkItem.visible(project.items)) }
     @State private var pendingRejection: WorkItem?
 
     var body: some View {

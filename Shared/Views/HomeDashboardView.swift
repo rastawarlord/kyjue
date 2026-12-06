@@ -8,7 +8,7 @@ struct HomeDashboardView: View {
     @Environment(\.modelContext) private var modelContext
     let project: Project
 
-    private var items: [WorkItem] { project.items }
+    private var items: [WorkItem] { WorkItem.visible(project.items) }
 
     /// Card title size for the signed-in account. Every card title uses it.
     private var cardTitleSize: Double { AuthSession.shared.current?.cardTitleSize ?? HomeTitleStyle.defaultSize }

@@ -8,7 +8,7 @@ struct EpicsView: View {
     @State private var showingCreate = false
 
     private var epics: [WorkItem] {
-        project.items
+        WorkItem.visible(project.items)
             .filter { $0.type == .epic }
             .sorted { $0.numericId < $1.numericId }
     }

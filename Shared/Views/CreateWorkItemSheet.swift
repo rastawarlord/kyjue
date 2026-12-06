@@ -30,13 +30,13 @@ struct CreateWorkItemSheet: View {
     }
 
     private var parentCandidates: [WorkItem] {
-        project.items
+        WorkItem.visible(project.items)
             .filter { type == .subtask ? WorkItemRules.subtaskParentTypes.contains($0.type) : $0.type == .epic }
             .sorted { $0.numericId < $1.numericId }
     }
 
     private var selectedParent: WorkItem? {
-        project.items.first { $0.id == parentID }
+        WorkItem.visible(project.items).first { $0.id == parentID }
     }
 
     /// Required fields that are still missing for the chosen type.

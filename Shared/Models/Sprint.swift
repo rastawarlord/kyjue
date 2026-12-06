@@ -21,6 +21,8 @@ final class Sprint {
     var goal: String
     var startDate: Date
     var endDate: Date
+    /// When the sprint was closed. Nil for sprints closed before this field existed; retention then uses endDate.
+    var closedAt: Date?
     var state: SprintState
     var project: Project?
     var program: ProgramIncrement?

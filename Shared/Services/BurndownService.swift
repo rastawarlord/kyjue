@@ -22,7 +22,7 @@ enum BurndownService {
     /// Items moved into or out of the sprint are counted by their current sprint, since
     /// membership changes are not stored as history.
     static func points(for sprint: Sprint, now: Date = .now, calendar: Calendar = .current) -> [BurndownPoint] {
-        let estimated = sprint.items.filter { WorkLogService.canLogTime(on: $0) && $0.originalEstimateSeconds != nil }
+        let estimated = SprintService.countedItems(in: sprint.items).filter { WorkLogService.canLogTime(on: $0) && $0.originalEstimateSeconds != nil }
         let totalHours = estimated.reduce(0.0) { $0 + Double($1.originalEstimateSeconds ?? 0) / 3600 }
         let start = calendar.startOfDay(for: sprint.startDate)
         let lastDay = calendar.startOfDay(for: sprint.endDate.addingTimeInterval(-1))

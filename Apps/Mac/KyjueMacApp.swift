@@ -13,6 +13,7 @@ struct KyjueMacApp: App {
             fatalError("Could not create ModelContainer: \(error)")
         }
         PreviewSampleData.seedIfNeeded(in: container.mainContext)
+        ArchiveRetentionService.purgeAtLaunch(context: container.mainContext)
     }
 
     var body: some Scene {
