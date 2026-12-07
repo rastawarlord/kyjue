@@ -9,11 +9,23 @@ struct KyjueMacApp: App {
     @MainActor
     init() {
         DiagnosticsLog.shared.start()
+        let schema = Schema([Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, WorkLogEntry.self, CustomFieldDefinition.self, CustomFieldValue.self, Sprint.self, ProgramIncrement.self, AppUser.self])
+        #if DEBUG
+        // UI tests use a temporary store, so they never touch real data.
+        let usesTemporaryStore = UITestMode.isEnabled
+        #else
+        let usesTemporaryStore = false
+        #endif
         do {
-            container = try ModelContainer(for: Project.self, WorkItem.self, ItemComment.self, ActivityLog.self, WorkItemLink.self, WorkLogEntry.self, CustomFieldDefinition.self, CustomFieldValue.self, Sprint.self, ProgramIncrement.self, AppUser.self)
+            container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: usesTemporaryStore))
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
+        #if DEBUG
+        if usesTemporaryStore {
+            UITestMode.seedTestAdministrator(in: container.mainContext)
+        }
+        #endif
         PreviewSampleData.seedIfNeeded(in: container.mainContext)
     }
 
