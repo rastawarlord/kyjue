@@ -115,7 +115,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.12 | Project title is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:221-225). |
 | 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | WIP | U | User decided 2026-12-06: the stored project name changes to whatever the user types, with a warning, pros and cons, and undo. Not built yet. |
 | 3.14 | Description is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:233-240). |
-| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | WIP | S | Pencil next to the title now opens the description field; a blank description shows only the title. Built, not yet clicked on screen. |
+| 3.15 | Pencil next to the project title opens the description; the description is optional and can be blank | PASS | F | Verified 2026-12-06 on screen: clearing the description and clicking away hides the field, the title and pencil stay, and the pencil reopens the field and saves new text (screenshot 9:37 CST). Blank is allowed in the model (projectDescription defaults to "") and in the field (allowEmpty). |
 | 3.16 | Card "Total items" renamed "Total Tickets" | PASS | S | Seen: "Total Tickets". |
 | 3.17 | Card "Open" renamed "Open Tickets" | PASS | S | Seen: "Open Tickets". |
 | 3.18 | Card "Done this week" renamed "Completed Tickets" | PASS | S | Seen: "Completed Tickets". |
@@ -134,7 +134,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
 | 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | PASS | S | Seen: Status Overview and Created vs Resolved in row 1; Work Items Types and Recent Activity in row 2; Epic Progress full width below. |
 | 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | PASS | F | Grip and drop in HomeCardFrame.swift:82-94. Layout saved per account. |
-| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | WIP | F | Right-edge width handle, bottom-grip height handle, and Wider/Narrower/Taller/Shorter menu items are built. Not yet tested on screen. |
+| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | WIP | F | Right-edge drag verified on screen 2026-12-06: Status card narrowed and Created vs Resolved widened. Bottom grip and card menu items not yet checked on screen. |
 | 3.37 | Recent Activity scrolls inside its card | PASS | S | Seen: Recent Activity has its own scrollbar. |
 | 3.38 | Reset Card Layout returns Home to the default order and sizes | PASS | S | Seen: "Reset Card Layout" button present. Pressing it not tested. |
 | 3.39 | Card layout is included in backups and restored with the account | WIP | F | Card layout (cardLayoutJSON) is in the backup as version 4, and restore sets it back on the same account. Not yet tested with a backup file. |
