@@ -12,6 +12,8 @@ extension Notification.Name {
     static let kyjueShowProjectPicker = Notification.Name("kyjue.showProjectPicker")
     /// Object: an `ItemCommand`.
     static let kyjueItemCommand = Notification.Name("kyjue.itemCommand")
+    /// Help > Report a Bug. The main view opens the sheet for the selected project.
+    static let kyjueReportBug = Notification.Name("kyjue.reportBug")
 }
 
 /// UserDefaults keys for view settings that the View menu also changes.

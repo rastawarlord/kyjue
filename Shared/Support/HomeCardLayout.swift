@@ -136,6 +136,38 @@ enum HomeCardLayout {
         return result
     }
 
+    /// How much one "Wider" or "Narrower" menu step changes a card's share of its row's width.
+    static let widthStep = 0.1
+    /// How much one "Taller" or "Shorter" menu step changes a row's height weight.
+    static let heightStep = 0.2
+
+    /// Changes a card's width share by `fraction`. The space comes from or goes to the neighbour on the right,
+    /// or on the left when the card is the last one in its row. A card alone in its row has no width to change.
+    static func resizeCard(_ id: HomeCardID, widthBy fraction: Double, in layout: HomeLayout) -> HomeLayout {
+        guard let row = layout.row(of: id),
+              let index = layout.rows[row].cards.firstIndex(where: { $0.id == id }) else { return layout }
+        if layout.rows[row].cards.indices.contains(index + 1) {
+            return resizeColumns(layout, row: row, divider: index, by: fraction)
+        }
+        if index > 0 {
+            return resizeColumns(layout, row: row, divider: index - 1, by: -fraction)
+        }
+        return layout
+    }
+
+    /// Changes the height weight of a card's row by `weight`. The space comes from or goes to the row below,
+    /// or the row above when the card's row is the bottom one. A single row has no height to change.
+    static func resizeCard(_ id: HomeCardID, heightBy weight: Double, in layout: HomeLayout) -> HomeLayout {
+        guard let row = layout.row(of: id) else { return layout }
+        if layout.rows.indices.contains(row + 1) {
+            return resizeRows(layout, divider: row, by: weight)
+        }
+        if row > 0 {
+            return resizeRows(layout, divider: row - 1, by: -weight)
+        }
+        return layout
+    }
+
     // MARK: - Moving, adding, deleting
 
     /// Moves a card onto another card, to the position just before it. If that row is full, the card gets its own row above.

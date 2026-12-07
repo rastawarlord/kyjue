@@ -56,6 +56,7 @@ struct MainNavigationView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showingSettings = false
     @State private var openNewProjectAfterPicker = false
+    @State private var showingReportBug = false
 
     /// Mac and iPad always use the sidebar layout; iPhone uses tabs in compact width.
     /// Mac and iPad always show the sidebar, as the Mac does. Only iPhone uses the tab bar.
@@ -127,6 +128,10 @@ struct MainNavigationView: View {
                 CreateWorkItemSheet(project: project)
             }
         }
+        .sheet(isPresented: $showingReportBug) {
+            // With no project open, the sheet asks the user to choose one from every project.
+            ReportBugSheet(project: selectedProject, projects: projects)
+        }
         .focusedSceneValue(\.projectMenu, ProjectMenuState(
             projects: ProjectRecents.projects(for: AuthSession.shared.current, among: projects)
                 .map { ProjectRef(id: $0.id, name: $0.name, key: $0.key) },
@@ -156,6 +161,9 @@ struct MainNavigationView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .kyjueNewWorkItem)) { _ in
             if selectedProject != nil { showingNewWorkItem = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kyjueReportBug)) { _ in
+            showingReportBug = true
         }
     }
 
@@ -344,6 +352,7 @@ struct MainNavigationView: View {
                 Label(selectedProject?.name ?? "Projects", systemImage: "square.stack.3d.up")
             }
             .help("Switch project (⌘K)")
+            .accessibilityIdentifier("project-switcher")
             .popover(isPresented: $projectPickerOpen, arrowEdge: .bottom) {
                 ProjectPicker(
                     isPresented: $projectPickerOpen,

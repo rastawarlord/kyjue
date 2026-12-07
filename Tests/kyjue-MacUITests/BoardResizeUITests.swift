@@ -6,15 +6,35 @@ import XCTest
 final class BoardResizeUITests: XCTestCase {
     private let statuses = ["todo", "blocked", "inProgress", "review", "done"]
     private let laneTitleWidth: CGFloat = 220
-    private let minColumnWidth: CGFloat = 260
+    /// Minimum for the "Fit more columns" width setting, which the tests pin with a launch argument.
+    private let minColumnWidth: CGFloat = 200
+
+    /// Test-only account from the app's debug-only UI test mode (UITestMode.swift in the app).
+    private let testUsername = "uitest-admin"
+    private let testPassword = "UITest-Pass-2026"
 
     private func launchBoard(width: Int, height: Int) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)"]
+        app.launchArguments = ["-kyjueUITestMode", "YES", "-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)", "-kyjue.boardWidthStyle", "fit"]
         app.launch()
         app.activate()
         _ = app.windows.firstMatch.waitForExistence(timeout: 15)
+        signIn(app)
         return app
+    }
+
+    /// Signs in through the real login screen with the test account.
+    private func signIn(_ app: XCUIApplication) {
+        let username = app.textFields["Username"]
+        guard username.waitForExistence(timeout: 15) else { return }
+        // Remember me may have filled the field already, so replace whatever is there.
+        username.click()
+        app.typeKey("a", modifierFlags: .command)
+        username.typeText(testUsername)
+        let password = app.secureTextFields["Password or access token"]
+        password.click()
+        password.typeText(testPassword)
+        app.buttons["Sign In"].click()
     }
 
     private func header(_ app: XCUIApplication, _ status: String) -> XCUIElement {

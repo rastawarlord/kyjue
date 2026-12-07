@@ -13,6 +13,14 @@ struct KyjueMacCommands: Commands {
             .disabled(AuthSession.shared.current == nil)
         }
 
+        CommandGroup(after: .help) {
+            // Works with or without an open project; the sheet asks for one when none is open.
+            Button("Report a Bug…") {
+                NotificationCenter.default.post(name: .kyjueReportBug, object: nil)
+            }
+            .disabled(AuthSession.shared.current == nil)
+        }
+
         CommandGroup(replacing: .newItem) {
             Button("New Project…") {
                 NotificationCenter.default.post(name: .kyjueNewProject, object: nil)

@@ -11,6 +11,7 @@ final class AuthSession {
 
     func begin(_ user: AppUser) {
         current = user
+        DiagnosticsLog.shared.info("auth", "Signed in as \(user.username)")
         AppearanceStore.shared.adoptUserTextSizes(user.textSizesJSON)
         // Item history and comments use this name as their author.
         UserDefaults.standard.set(user.displayName, forKey: "kyjue.currentUser")
@@ -20,6 +21,7 @@ final class AuthSession {
     }
 
     func signOut() {
+        DiagnosticsLog.shared.info("auth", "Signed out \(current?.username ?? "no user")")
         current = nil
         AppearanceStore.shared.adoptUserTextSizes("")
         #if os(iOS)

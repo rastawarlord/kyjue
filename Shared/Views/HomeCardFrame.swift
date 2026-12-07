@@ -31,6 +31,16 @@ enum HomeCardAction {
     case dropped(HomeCardID)
 }
 
+/// A size change from a card's menu or from its drag handles. Drag amounts are in points;
+/// the grid converts them to layout shares.
+enum HomeCardResize {
+    case wider, narrower, taller, shorter
+    /// The right-edge handle was dragged horizontally by `points`.
+    case width(points: CGFloat, ending: Bool)
+    /// The bottom grip was dragged vertically by `points`.
+    case height(points: CGFloat, ending: Bool)
+}
+
 /// A Home card. It takes its size from the grid around it. Its title size scales with the window.
 struct HomeCardFrame<Content: View>: View {
     let id: HomeCardID
@@ -38,6 +48,8 @@ struct HomeCardFrame<Content: View>: View {
     var titleColor: Color = .primary
     var centerTitle = false
     let onAction: (HomeCardAction) -> Void
+    /// Changes this card's size, from its menu or its drag handles.
+    let onResize: (HomeCardResize) -> Void
     /// Opens the menu page this card is about. Runs on double-click.
     let onOpen: () -> Void
     @ViewBuilder let content: Content
@@ -50,6 +62,7 @@ struct HomeCardFrame<Content: View>: View {
         titleColor: Color = .primary,
         centerTitle: Bool = false,
         onAction: @escaping (HomeCardAction) -> Void,
+        onResize: @escaping (HomeCardResize) -> Void = { _ in },
         onOpen: @escaping () -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -58,6 +71,7 @@ struct HomeCardFrame<Content: View>: View {
         self.titleColor = titleColor
         self.centerTitle = centerTitle
         self.onAction = onAction
+        self.onResize = onResize
         self.onOpen = onOpen
         self.content = content()
     }
@@ -84,6 +98,48 @@ struct HomeCardFrame<Content: View>: View {
             onAction(.dropped(dragged))
             return true
         } isTargeted: { isDropTargeted = $0 }
+        .overlay(alignment: .trailing) { widthHandle }
+        .overlay(alignment: .bottom) { heightGrip }
+    }
+
+    /// A strip on the right edge. Dragging it changes this card's width.
+    private var widthHandle: some View {
+        Color.clear
+            .frame(width: 12)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .overlay {
+                Capsule()
+                    .fill(.secondary.opacity(0.35))
+                    .frame(width: 4, height: 56)
+            }
+            .help("Drag left or right to change this card's width")
+            .accessibilityLabel("Resize width")
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in onResize(.width(points: value.translation.width, ending: false)) }
+                    .onEnded { value in onResize(.width(points: value.translation.width, ending: true)) }
+            )
+    }
+
+    /// A grip along the bottom edge. Dragging it changes this card's height.
+    private var heightGrip: some View {
+        Color.clear
+            .frame(height: 12)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .overlay {
+                Capsule()
+                    .fill(.secondary.opacity(0.35))
+                    .frame(width: 56, height: 4)
+            }
+            .help("Drag up or down to change this card's height")
+            .accessibilityLabel("Resize height")
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in onResize(.height(points: value.translation.height, ending: false)) }
+                    .onEnded { value in onResize(.height(points: value.translation.height, ending: true)) }
+            )
     }
 
     private var header: some View {
@@ -102,6 +158,11 @@ struct HomeCardFrame<Content: View>: View {
                 Button("Move Up a Row") { onAction(.moveUp) }
                 Button("Move Down a Row") { onAction(.moveDown) }
                 Button("Move to Its Own Row at the Bottom") { onAction(.moveToNewRow) }
+                Divider()
+                Button("Wider") { onResize(.wider) }
+                Button("Narrower") { onResize(.narrower) }
+                Button("Taller") { onResize(.taller) }
+                Button("Shorter") { onResize(.shorter) }
                 Divider()
                 Button("Delete Card", role: .destructive) { onAction(.delete) }
             } label: {

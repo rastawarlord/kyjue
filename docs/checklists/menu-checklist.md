@@ -55,8 +55,8 @@ Goal (your words): "If this app errors and I have to reinstall it, I want a way 
 | 1.17 | Admin panel shows the new options: settings toggle and Restore / Restore as Copies buttons | WIP | B | Code builds. Not seen on screen yet. |
 | 1.18 | Restore on screen, from a real backup file | NOT TRIED | | Needs a sign-in and your on-screen check. |
 | 1.19 | Accounts after restore: the report lists them to recreate | PASS | T | Test `testRestoreReportsAccountsThatNeedToBeCreatedAgain`. |
-| 1.20 | **Decision:** restore accounts too, using a password you set on restore (not stored in the backup) | NEEDS YOU | | Option A (current): recreate accounts by hand. Option B: store password hashes in the backup, which means the backup file becomes sensitive. Option C: first-run setup asks for a new admin password. |
-| 1.21 | **Decision:** automatic backup when the app quits or each day | NEEDS YOU | | Not built. Needs how often and how many to keep. |
+| 1.20 | Restore accounts too, using a password the administrator sets during restore (no password is stored in the backup) | WIP | F | Read in code: BackupService.restore creates each account missing on this Mac with the password entered in RestoreAccountsSheet (AuthViews.swift). Existing accounts are skipped and not changed. Not checked on screen. An administrator entry in a backup file is never created (owner decision 2026-12-07). |
+| 1.21 | Automatic backup on quit and once a day while the app runs, keeping the newest 10 automatic backups in the backup folder | WIP | F | Read in code: AutoBackupService.swift (quit backup called from KyjueMacApp.swift; daily check each hour; keepLatest = 10, pruning only kyjue-auto-backup- files). Not checked on screen. |
 | 1.22 | Backup folder location survives reinstall (`~/Documents/kyjue-admin`) | PASS | F | The folder is outside the app bundle and its data container. |
 
 ---
@@ -91,7 +91,7 @@ Reference used: `docs/AI_Automated_Testing_Strategy.md`. Techniques used in this
 | 2.12 | **Decision:** views (SwiftUI screens) need UI tests to reach 80%, and those are deferred. Do you want UI tests now? | NEEDS YOU | | Unit tests cannot reach screen code. |
 | 2.13 | Code smell check (compiler warnings and lint-style rules in CI) | PASS | B | Forbidden-pattern check in `code-rules.yml`. |
 | 2.14 | Remove two weak assertions I wrote (`&& false` and `== false` checks) | PASS | F | Replaced with real checks. |
-| 2.15 | Unit tests all pass | PASS | T | 126 executed, 0 failures, 0 crashes. |
+| 2.15 | Unit tests all pass | PASS | T | 156 executed, 0 failures, 0 crashes (run 2026-12-06 19:45, after the Remember Me fix). |
 
 ---
 
@@ -101,27 +101,27 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 3.1 | Home lists the current project name and key | FAIL | S | Seen 2026-12-06: title "Kyjue Project", subtitle "Custom project". No project key shown. |
-| 3.2 | Home shows open, in-progress, and done counts per type | FAIL | F | Only total counts per type. HomeDashboardView.swift:97-108, 332-342. |
-| 3.3 | Home shows the active sprint with progress | FAIL | F | Sprint progress is on Kanban only (KanbanBoardView.swift:368-369), not Home. |
-| 3.4 | Home shows the recent projects for the signed-in account | FAIL | F | Recents not shown on Home. Limit 3 at ProjectRecents.swift:9. |
-| 3.5 | Home shows change requests waiting for approval | FAIL | F | Approval queue only in Needs You (NeedsYouView.swift:45-48). |
-| 3.6 | Home shows blocked items | FAIL | F | Blocked appears only as a chart slice (HomeDashboardView.swift:97-99), not as a list. |
+| 3.1 | Home lists the current project name and key | PASS | S | Seen 2026-12-06 after build: header shows the project name and the key KJU. |
+| 3.2 | Home shows open, in-progress, and done counts per type | WIP | F | The header (Type, Open, In progress, Done) is pinned above the scrolling bar chart and type rows, in HomeDashboardView.swift typesCard (lines 442-454). The bottom row (Job) after a full scroll is not yet confirmed on screen. Earlier temp UI test testTask32WorkItemTypesTableAfterScroll (run deleted afterwards) listed Job 1/0/0. |
+| 3.3 | Home shows the active sprint with progress | PASS | F | Seen 2026-12-06 after build: strip shows "Sprint 1: 0 of 1 done, 8 days left". |
+| 3.4 | Home shows the recent projects for the signed-in account | WIP | F | Recent projects list is built (ProjectRecents, up to 3). Seen empty ("None yet"); needs a check with recents recorded. |
+| 3.5 | Home shows change requests waiting for approval | PASS | F | Seen 2026-12-06 after build: strip shows "Waiting for approval (0)" and "Nothing waiting". |
+| 3.6 | Home shows blocked items | PASS | F | Seen 2026-12-06 after build: strip lists blocked items (Blocked (1), with key and title). |
 | 3.7 | Home has a clear empty state when there are no projects | PASS | F | ContentUnavailableView "No Projects", MainNavigationView.swift:326-329. |
 | 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | PASS | U | User decided 2026-12-06: Home needs nothing new now. Future changes go to feature requests. |
 | 3.9 | Home text uses the font and size from Settings | PASS | F | Font and size from Appearance (HomeDashboardView.swift:225, 257-259). |
-| 3.10 | Home works in light, dark, and high contrast | WIP | F | Semantic colours used. High-contrast not checked on screen. |
+| 3.10 | Home works in light, dark, and high contrast | WIP | F | Semantic colours used. 2026-12-07 UI test (temp, deleted): Home screenshots in a fresh test store with project "Filter Test" (FLT). Light capture: header, 4 stat tiles (0), overview strip, and cards (Status Overview, Created vs Resolved, Work Items Types, Recent Activity "No activity yet.") all show text; Epic Progress cut off at the bottom of the window. Light capture looks dark, so the forced light appearance is not confirmed. Dark capture: same layout and readable text. High contrast: the app has no contrast setting in code (grep for increaseContrast, colorSchemeContrast, accessibilityContrast found nothing), so it cannot be forced in a UI test. Left WIP until light is confirmed and high contrast is checked by hand. |
 | 3.11 | Home has tests for its counts | NOT TRIED | F | No Home tests exist (no test references HomeDashboard). |
 | 3.12 | Project title is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:221-225). |
 | 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | WIP | U | User decided 2026-12-06: the stored project name changes to whatever the user types, with a warning, pros and cons, and undo. Not built yet. |
 | 3.14 | Description is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:233-240). |
-| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | FAIL | S | Seen 2026-12-06: the pencil next to the subtitle does nothing when clicked. No description editor opens. |
+| 3.15 | Pencil next to the project title opens the description; the description is optional and can be blank | PASS | F | Verified 2026-12-06 on screen: clearing the description and clicking away hides the field, the title and pencil stay, and the pencil reopens the field and saves new text (screenshot 9:37 CST). Blank is allowed in the model (projectDescription defaults to "") and in the field (allowEmpty). |
 | 3.16 | Card "Total items" renamed "Total Tickets" | PASS | S | Seen: "Total Tickets". |
 | 3.17 | Card "Open" renamed "Open Tickets" | PASS | S | Seen: "Open Tickets". |
 | 3.18 | Card "Done this week" renamed "Completed Tickets" | PASS | S | Seen: "Completed Tickets". |
 | 3.19 | Card "Work by Type" renamed "Work Items Types" | PASS | S | Seen: "Work Items Types". |
 | 3.20 | "Due in the Next 14 Days" card removed | PASS | S | Seen: no "Due in the Next 14 Days" card. |
-| 3.21 | Recent Activity card moved to the spot the due card held | WIP | F | Default layout places it in row 2 (HomeCardLayout.swift:56). Former spot needs a screen check. |
+| 3.21 | Recent Activity card moved to the spot the due card held | PASS | S | Verified 2026-12-07 by temp UI test testTask321RecentActivityPlacement (run deleted afterwards): Recent Activity frame x=963, y=651 (row 2, right side); Work Items Types x=347, y=651 (row 2, left); Status Overview and Created vs Resolved in row 1. No "Due Soon" card exists (Due Soon: exists=false). Screenshot task321-home (PNG 01A06670-A541-46AB-B249-6B66303F5F90.png). "Due soon" is a stat tile in the overview strip, not a card. |
 | 3.22 | Epic Progress card spans the full width of the screen | PASS | S | Seen: Epic Progress spans the full width. |
 | 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
 | 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
@@ -134,10 +134,10 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
 | 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | PASS | S | Seen: Status Overview and Created vs Resolved in row 1; Work Items Types and Recent Activity in row 2; Epic Progress full width below. |
 | 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | PASS | F | Grip and drop in HomeCardFrame.swift:82-94. Layout saved per account. |
-| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | FAIL | F | Resize is by dividers only (HomeDashboardView.swift:163-187). No card-edge or bottom grip; card menu has no resize (HomeCardFrame.swift:101-110). |
+| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | PASS | F | Verified 2026-12-06 on screen: right-edge drag narrowed Status; bottom grip drag (80 pt down) made the Status row taller; menu Wider widened Status and narrowed Created vs Resolved (screenshots 10:55). Menu also lists Narrower, Taller, and Shorter (present; only Wider was clicked). |
 | 3.37 | Recent Activity scrolls inside its card | PASS | S | Seen: Recent Activity has its own scrollbar. |
 | 3.38 | Reset Card Layout returns Home to the default order and sizes | PASS | S | Seen: "Reset Card Layout" button present. Pressing it not tested. |
-| 3.39 | Card layout is included in backups and restored with the account | FAIL | F | No card layout in BackupService.swift. |
+| 3.39 | Card layout is included in backups and restored with the account | WIP | F | Card layout (cardLayoutJSON) is in the backup as version 4, and restore sets it back on the same account. Not yet tested with a backup file. |
 | 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | PASS | S | Seen: headers When, Ticket, Who, What changed. |
 | 3.25 | "Due soon" tile kept | PASS | S | Seen: "Due soon" tile. |
 
@@ -156,7 +156,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 4.7 | Swimlanes: group by epic, type, assignee, or priority | PASS | S | Seen 2026-12-06: By Epic, By Type, By Priority, By Assignee all regroup the cards. Confirmed by the user: unassigned cards stay under Unassigned and move to a person or AI agent once assigned. Open: the "AC" badge on unassigned cards is still unexplained. |
 | 4.8 | Card shows key, summary, type, priority, assignee | WIP | S | Seen 2026-12-06: key, type icon, summary, and assignee badge show. Priority shows only as the card edge colour, not as text. Decide whether text is needed. |
 | 4.9 | Drag a card between columns | PASS | U | Confirmed by the user 2026-12-06: drag and drop works as intended. Also confirmed: In Progress shows "Max 3" as a warning only, not a hard limit. |
-| 4.10 | Done column is never clipped when the window is narrow | NOT TRIED | | Earlier fix (min width 200) not confirmed on screen. |
+| 4.10 | Done column is never clipped when the window is narrow | PASS | T | BoardResizeUITests: Executed 4 tests, 0 failures (0 unexpected), run 2026-12-07 (log 2.log, 111.7 s). Tests check the Done column ends at the board's right edge and each column is at least 200 pt, at widths 1100, 1400, 1500, 1700 and 1800 pt. Narrowest width tested is 1100 pt; widths below 1100 pt are not covered. |
 | 4.11 | Board title is editable and saved | NOT TRIED | | `kyjue.boardTitle`. |
 | 4.12 | Empty column shows a clear message | PASS | S | Seen 2026-12-06: empty Review column shows "Nothing in Review yet". |
 | 4.13 | Board works in light, dark, and high contrast | NOT TRIED | | |
@@ -177,8 +177,8 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 5.7 | Sprint assignment from the Backlog (move to a sprint, move back) | NOT TRIED | | Logic tested (`assign`), UI not checked. |
 | 5.8 | Rollover: unfinished work goes to the top of the next sprint | PASS | T | `testClosingASprintRollsUnfinishedWorkIntoTheNextSprintAndKeepsDoneWorkBehind`. |
 | 5.9 | No room in the PI sends unfinished work to the Backlog | PASS | T | `testClosingASprintWithNoRoomLeftInThePIMovesOpenWorkToTheBacklog`. |
-| 5.10 | Filter and sort the Backlog (by type, priority, assignee) | WIP | S | Built in 59506bd. On screen 2026-12-06: Assignee filter and Clear work. Other filters and sorts built, not yet each checked on screen. The old "decision needed" note is resolved by the user answer. |
-| 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | S | On screen 2026-12-06: Assignee filter (only KJU-1 for rasta), Clear restores all 8, all 8 sort options listed. Filter menus for Type, Priority, Status, Sprint, Epic, Label, and Due are present; each one not yet tested on screen. |
+| 5.10 | Filter and sort the Backlog (by type, priority, assignee) | WIP | S | Built in 59506bd. On screen 2026-12-06: Assignee filter and Clear work. Other filters and sorts built, not yet each checked on screen. The old "decision needed" note is resolved by the user answer. 2026-12-07 check stopped: creating a Task, Bug, Epic, Change Request, or Job is blocked. The Create sheet shows no acceptance-criteria field for these types (only Story has one, Shared/Support TicketTypeFields.swift line 45), but WorkItemRules.missingForCreate requires it for every type, so Create stays disabled with "Required: Acceptance criteria". Seen on screen in the Create Task sheet. Backlog filter and sort checks were not run because test items cannot be created except as Story. Needs a fix decision (see the report). |
+| 5.11 | **Decision:** which filters and sort options the Backlog should have | WIP | S | On screen 2026-12-06: Assignee filter (only KJU-1 for rasta), Clear restores all 8, all 8 sort options listed. Filter menus for Type, Priority, Status, Sprint, Epic, Label, and Due are present; each one not yet tested on screen. 2026-12-07: the Backlog toolbar has a Severity filter too (not in the list above). Sort options in code: 9 (BacklogSort, WorkItemListView.swift line 569). Filter testing was blocked by the create-sheet bug under 5.10, so no filter was applied on screen. |
 | 5.12 | Backlog works in light, dark, and high contrast | NOT TRIED | | |
 | 5.13 | Backlog empty state | NOT TRIED | | |
 
