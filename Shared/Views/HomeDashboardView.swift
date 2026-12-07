@@ -390,7 +390,7 @@ struct HomeDashboardView: View {
             switch id {
             case .status: statusChart
             case .flow: flowChart
-            case .types: ScrollView { typeChart }
+            case .types: typesCard
             case .activity: ScrollView { activityTable }
             case .epics: ScrollView { epicList }
             }
@@ -437,8 +437,23 @@ struct HomeDashboardView: View {
         .frame(height: 180)
     }
 
+    /// Work Items Types card. The table header stays pinned at the top of the card. The bar chart and the
+    /// type rows scroll below it.
+    private var typesCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            typeTableLine("Type", "Open", "In progress", "Done")
+                .font(Appearance.base(.caption).bold())
+                .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    typeChart
+                    typeRows
+                }
+            }
+        }
+    }
+
     private var typeChart: some View {
-        VStack(alignment: .leading, spacing: 12) {
         Chart(typeCounts) { slice in
             BarMark(
                 x: .value("Count", slice.count),
@@ -450,31 +465,32 @@ struct HomeDashboardView: View {
             }
         }
         .frame(height: max(120, CGFloat(typeCounts.count) * 32))
-        typeTable
+    }
+
+    /// One row per type: open (To Do, Blocked, Review), in progress, and done counts.
+    private var typeRows: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(typeCounts) { slice in
+                let typed = items.filter { $0.type == slice.type }
+                typeTableLine(
+                    slice.type.description,
+                    "\(typed.filter { $0.status.isOpen && $0.status != .inProgress }.count)",
+                    "\(typed.filter { $0.status == .inProgress }.count)",
+                    "\(typed.filter { $0.status == .done }.count)"
+                )
+                .font(Appearance.base(.callout))
+            }
         }
     }
 
-    /// Open (To Do, Blocked, Review), in progress, and done counts for each type.
-    private var typeTable: some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-            GridRow {
-                Text("Type")
-                Text("Open")
-                Text("In progress")
-                Text("Done")
-            }
-            .font(Appearance.base(.caption).bold())
-            .foregroundStyle(.secondary)
-            ForEach(typeCounts) { slice in
-                let typed = items.filter { $0.type == slice.type }
-                GridRow {
-                    Text(slice.type.description)
-                    Text("\(typed.filter { $0.status.isOpen && $0.status != .inProgress }.count)")
-                    Text("\(typed.filter { $0.status == .inProgress }.count)")
-                    Text("\(typed.filter { $0.status == .done }.count)")
-                }
-                .font(Appearance.base(.callout))
-            }
+    /// One line of the type table. The header and the rows use the same column widths, so they line up
+    /// even though the header is outside the scrolling area.
+    private func typeTableLine(_ type: String, _ open: String, _ inProgress: String, _ done: String) -> some View {
+        HStack(spacing: 16) {
+            Text(type).frame(width: 130, alignment: .leading)
+            Text(open).frame(width: 60, alignment: .leading)
+            Text(inProgress).frame(width: 90, alignment: .leading)
+            Text(done).frame(width: 60, alignment: .leading)
         }
     }
 
