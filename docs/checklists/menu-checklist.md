@@ -91,7 +91,7 @@ Reference used: `docs/AI_Automated_Testing_Strategy.md`. Techniques used in this
 | 2.12 | **Decision:** views (SwiftUI screens) need UI tests to reach 80%, and those are deferred. Do you want UI tests now? | NEEDS YOU | | Unit tests cannot reach screen code. |
 | 2.13 | Code smell check (compiler warnings and lint-style rules in CI) | PASS | B | Forbidden-pattern check in `code-rules.yml`. |
 | 2.14 | Remove two weak assertions I wrote (`&& false` and `== false` checks) | PASS | F | Replaced with real checks. |
-| 2.15 | Unit tests all pass | PASS | T | 126 executed, 0 failures, 0 crashes. |
+| 2.15 | Unit tests all pass | PASS | T | 156 executed, 0 failures, 0 crashes (run 2026-12-06 19:45, after the Remember Me fix). |
 
 ---
 
@@ -101,12 +101,12 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
-| 3.1 | Home lists the current project name and key | FAIL | S | Seen 2026-12-06: title "Kyjue Project", subtitle "Custom project". No project key shown. |
-| 3.2 | Home shows open, in-progress, and done counts per type | FAIL | F | Only total counts per type. HomeDashboardView.swift:97-108, 332-342. |
-| 3.3 | Home shows the active sprint with progress | FAIL | F | Sprint progress is on Kanban only (KanbanBoardView.swift:368-369), not Home. |
-| 3.4 | Home shows the recent projects for the signed-in account | FAIL | F | Recents not shown on Home. Limit 3 at ProjectRecents.swift:9. |
-| 3.5 | Home shows change requests waiting for approval | FAIL | F | Approval queue only in Needs You (NeedsYouView.swift:45-48). |
-| 3.6 | Home shows blocked items | FAIL | F | Blocked appears only as a chart slice (HomeDashboardView.swift:97-99), not as a list. |
+| 3.1 | Home lists the current project name and key | PASS | S | Seen 2026-12-06 after build: header shows the project name and the key KJU. |
+| 3.2 | Home shows open, in-progress, and done counts per type | WIP | F | Table of open, in progress, and done counts per type is built below the type bars (inside the scrolling card). Not yet checked on screen after scroll. |
+| 3.3 | Home shows the active sprint with progress | PASS | F | Seen 2026-12-06 after build: strip shows "Sprint 1: 0 of 1 done, 8 days left". |
+| 3.4 | Home shows the recent projects for the signed-in account | WIP | F | Recent projects list is built (ProjectRecents, up to 3). Seen empty ("None yet"); needs a check with recents recorded. |
+| 3.5 | Home shows change requests waiting for approval | PASS | F | Seen 2026-12-06 after build: strip shows "Waiting for approval (0)" and "Nothing waiting". |
+| 3.6 | Home shows blocked items | PASS | F | Seen 2026-12-06 after build: strip lists blocked items (Blocked (1), with key and title). |
 | 3.7 | Home has a clear empty state when there are no projects | PASS | F | ContentUnavailableView "No Projects", MainNavigationView.swift:326-329. |
 | 3.8 | **Decision:** what else belongs on Home (for example "My work" for the signed-in user) | PASS | U | User decided 2026-12-06: Home needs nothing new now. Future changes go to feature requests. |
 | 3.9 | Home text uses the font and size from Settings | PASS | F | Font and size from Appearance (HomeDashboardView.swift:225, 257-259). |
@@ -115,7 +115,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.12 | Project title is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:221-225). |
 | 3.13 | Title currently reads "Kyjue iOS". It becomes "Kyjue" only when you type the new name. I have not changed the stored name | WIP | U | User decided 2026-12-06: the stored project name changes to whatever the user types, with a warning, pros and cons, and undo. Not built yet. |
 | 3.14 | Description is an editable field for every signed-in user | PASS | F | Editable with no role gate (HomeDashboardView.swift:233-240). |
-| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | FAIL | S | Seen 2026-12-06: the pencil next to the subtitle does nothing when clicked. No description editor opens. |
+| 3.15 | A blank description shows only the title. A pencil button next to the title opens the description field | WIP | S | Pencil next to the title now opens the description field; a blank description shows only the title. Built, not yet clicked on screen. |
 | 3.16 | Card "Total items" renamed "Total Tickets" | PASS | S | Seen: "Total Tickets". |
 | 3.17 | Card "Open" renamed "Open Tickets" | PASS | S | Seen: "Open Tickets". |
 | 3.18 | Card "Done this week" renamed "Completed Tickets" | PASS | S | Seen: "Completed Tickets". |
@@ -134,10 +134,10 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.33 | Recent Activity colour is still editable per Mac in Settings → Appearance (its size is now the account card title size) | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
 | 3.34 | Home shows four cards in two rows of two (Status Overview, Created vs Resolved, Work Items Types, Recent Activity), with Epic Progress full width below | PASS | S | Seen: Status Overview and Created vs Resolved in row 1; Work Items Types and Recent Activity in row 2; Epic Progress full width below. |
 | 3.35 | Cards can be moved: drag the grip on a card's title row onto another card | PASS | F | Grip and drop in HomeCardFrame.swift:82-94. Layout saved per account. |
-| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | FAIL | F | Resize is by dividers only (HomeDashboardView.swift:163-187). No card-edge or bottom grip; card menu has no resize (HomeCardFrame.swift:101-110). |
+| 3.36 | Cards can be resized: drag the right edge to change width, drag the bottom grip to change height, or use the card menu | WIP | F | Right-edge width handle, bottom-grip height handle, and Wider/Narrower/Taller/Shorter menu items are built. Not yet tested on screen. |
 | 3.37 | Recent Activity scrolls inside its card | PASS | S | Seen: Recent Activity has its own scrollbar. |
 | 3.38 | Reset Card Layout returns Home to the default order and sizes | PASS | S | Seen: "Reset Card Layout" button present. Pressing it not tested. |
-| 3.39 | Card layout is included in backups and restored with the account | FAIL | F | No card layout in BackupService.swift. |
+| 3.39 | Card layout is included in backups and restored with the account | WIP | F | Card layout (cardLayoutJSON) is in the backup as version 4, and restore sets it back on the same account. Not yet tested with a backup file. |
 | 3.24 | Recent Activity messages in a table with headers When, Ticket, Who, What changed | PASS | S | Seen: headers When, Ticket, Who, What changed. |
 | 3.25 | "Due soon" tile kept | PASS | S | Seen: "Due soon" tile. |
 
