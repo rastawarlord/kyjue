@@ -26,6 +26,10 @@ struct HomeDashboardView: View {
     @State private var topHeight: CGFloat = 0
     /// Shows the rename warning sheet for the project name.
     @State private var renamingProject = false
+    /// True while the description field is open from the pencil button.
+    @State private var editingDescription = false
+    /// Every project, for the recent projects list.
+    @Query(sort: \Project.name) private var allProjects: [Project]
 
     private var shownLayout: HomeLayout { preview ?? layout }
 
@@ -49,6 +53,31 @@ struct HomeDashboardView: View {
         case .moveToNewRow: commit(HomeCardLayout.moveToNewRow(id, in: current))
         case .delete: commit(HomeCardLayout.delete(id, in: current))
         case .dropped(let dragged): commit(HomeCardLayout.drop(dragged, onto: id, in: current))
+        }
+    }
+
+    /// Card width and height changes: the menu steps, and the right-edge and bottom-grip drags.
+    /// `span` is the width the card's row shares; `pointsPerWeight` converts points into height weight.
+    private func resizeCard(_ action: HomeCardResize, id: HomeCardID, span: CGFloat, pointsPerWeight: CGFloat) {
+        switch action {
+        case .wider:
+            commit(HomeCardLayout.resizeCard(id, widthBy: HomeCardLayout.widthStep, in: layout))
+        case .narrower:
+            commit(HomeCardLayout.resizeCard(id, widthBy: -HomeCardLayout.widthStep, in: layout))
+        case .taller:
+            commit(HomeCardLayout.resizeCard(id, heightBy: HomeCardLayout.heightStep, in: layout))
+        case .shorter:
+            commit(HomeCardLayout.resizeCard(id, heightBy: -HomeCardLayout.heightStep, in: layout))
+        case .width(let points, let ending):
+            let base = dragStart ?? layout
+            dragStart = base
+            let resized = HomeCardLayout.resizeCard(id, widthBy: Double(points / max(span, 1)), in: base)
+            if ending { commit(resized) } else { preview = resized }
+        case .height(let points, let ending):
+            let base = dragStart ?? layout
+            dragStart = base
+            let resized = HomeCardLayout.resizeCard(id, heightBy: Double(points / max(pointsPerWeight, 0.001)), in: base)
+            if ending { commit(resized) } else { preview = resized }
         }
     }
 
@@ -132,6 +161,7 @@ struct HomeDashboardView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         header
                         statTiles
+                        overviewStrip
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
 
@@ -160,7 +190,7 @@ struct HomeDashboardView: View {
             VStack(spacing: gap) {
                 ForEach(Array(current.rows.enumerated()), id: \.offset) { rowIndex, row in
                     let rowHeight = rowsSpace * CGFloat(row.height / totalWeight)
-                    rowView(row, rowIndex: rowIndex, width: proxy.size.width, height: rowHeight, scale: scale)
+                    rowView(row, rowIndex: rowIndex, width: proxy.size.width, height: rowHeight, scale: scale, pointsPerWeight: rowsSpace / totalWeight)
                     if rowIndex < current.rows.count - 1 {
                         HomeDivider(isColumn: false) { amount in
                             dragRows(divider: rowIndex, pointsPerWeight: rowsSpace / totalWeight, amount: amount, ending: false)
@@ -174,13 +204,13 @@ struct HomeDashboardView: View {
         .frame(height: height)
     }
 
-    private func rowView(_ row: HomeRow, rowIndex: Int, width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
+    private func rowView(_ row: HomeRow, rowIndex: Int, width: CGFloat, height: CGFloat, scale: CGFloat, pointsPerWeight: CGFloat) -> some View {
         let gap: CGFloat = 16
         let cardsSpace = max(width - gap * CGFloat(max(row.cards.count - 1, 0)), 1)
         // Top-aligned so every card in a row starts on the same line, whatever its content height.
         return HStack(alignment: .top, spacing: 0) {
             ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, slot in
-                cardView(slot.id, scale: scale)
+                cardView(slot.id, scale: scale, span: cardsSpace, pointsPerWeight: pointsPerWeight)
                     .frame(width: cardsSpace * CGFloat(slot.width), height: height, alignment: .top)
                 if index < row.cards.count - 1 {
                     HomeDivider(isColumn: true) { amount in
@@ -225,30 +255,39 @@ struct HomeDashboardView: View {
                 Button {
                     renamingProject = true
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(project.name)
-                            .font(Appearance.base(.largeTitle).bold())
-                        Image(systemName: "pencil")
-                            .font(Appearance.base(.title3))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
+                    Text(project.name)
+                        .font(Appearance.base(.largeTitle).bold())
                 }
                 .buttonStyle(.plain)
                 .help("Rename the project. A warning shows first.")
                 .accessibilityLabel("Project name, \(project.name)")
                 .accessibilityHint("Opens the rename warning")
+                Text(project.key)
+                    .font(Appearance.base(.callout).monospaced().bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.appFill))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Project key \(project.key)")
+                // The pencil next to the title opens the description field.
+                Button {
+                    editingDescription = true
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(Appearance.base(.title3))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .help("Edit the project description")
+                .accessibilityLabel("Edit project description")
             }
             .sheet(isPresented: $renamingProject) {
                 RenameProjectSheet(project: project)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "pencil")
-                    .font(Appearance.base(.caption))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+            if editingDescription || !project.projectDescription.isEmpty {
                 CommittedTextField(title: "", value: project.projectDescription, axis: .vertical, allowEmpty: true, wordLimited: true) { value in
                     saveProjectChange { project.projectDescription = value }
+                    editingDescription = false
                 }
                 .foregroundStyle(.secondary)
                 .textFieldStyle(.plain)
@@ -269,6 +308,62 @@ struct HomeDashboardView: View {
         }
     }
 
+    /// Sprint progress, recent projects, approvals waiting, and blocked items, in one row under the stat tiles.
+    private var overviewStrip: some View {
+        let approvals = ApprovalQueueRules.pending(in: items)
+        let blocked = items.filter { $0.status == .blocked }
+        let recents = ProjectRecents.projects(for: AuthSession.shared.current, among: allProjects)
+        return HStack(alignment: .top, spacing: 28) {
+            VStack(alignment: .leading, spacing: 4) {
+                overviewTitle("Active sprint")
+                if let sprint = SprintService.activeSprint(in: project) {
+                    let progress = SprintService.progress(of: sprint)
+                    Text("\(sprint.name): \(progress.done) of \(progress.total) done, \(sprint.daysRemaining) days left")
+                } else {
+                    Text("No active sprint").foregroundStyle(.secondary)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                overviewTitle("Recent projects")
+                if recents.isEmpty {
+                    Text("None yet").foregroundStyle(.secondary)
+                } else {
+                    ForEach(recents) { recent in
+                        Text("\(recent.key)  \(recent.name)").lineLimit(1)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                overviewTitle("Waiting for approval (\(approvals.count))")
+                if approvals.isEmpty {
+                    Text("Nothing waiting").foregroundStyle(.secondary)
+                } else {
+                    ForEach(approvals.prefix(3)) { item in
+                        Text("\(item.itemKey)  \(item.summary)").lineLimit(1)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                overviewTitle("Blocked (\(blocked.count))")
+                if blocked.isEmpty {
+                    Text("Nothing blocked").foregroundStyle(.secondary)
+                } else {
+                    ForEach(blocked.prefix(3)) { item in
+                        Text("\(item.itemKey)  \(item.summary)").lineLimit(1)
+                    }
+                }
+            }
+        }
+        .font(Appearance.base(.callout))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.appCardBackground))
+    }
+
+    private func overviewTitle(_ text: String) -> some View {
+        Text(text).font(Appearance.base(.caption).bold()).foregroundStyle(.secondary)
+    }
+
     private var statTiles: some View {
         HStack(spacing: 16) {
             StatTile(title: "Total Tickets", value: "\(items.count)", symbol: "tray.full", tint: KyjuePalette.blue)
@@ -281,7 +376,7 @@ struct HomeDashboardView: View {
     // MARK: - Cards
 
     /// One card in the grid. Titles use the account's card title size, scaled to the window.
-    private func cardView(_ id: HomeCardID, scale: CGFloat) -> some View {
+    private func cardView(_ id: HomeCardID, scale: CGFloat, span: CGFloat, pointsPerWeight: CGFloat) -> some View {
         let isActivity = id == .activity
         return HomeCardFrame(
             id: id,
@@ -289,12 +384,13 @@ struct HomeDashboardView: View {
             titleColor: .primary,
             centerTitle: isActivity,
             onAction: { apply($0, to: id) },
+            onResize: { resizeCard($0, id: id, span: span, pointsPerWeight: pointsPerWeight) },
             onOpen: { NotificationCenter.default.post(name: .kyjueShowSection, object: id.section) }
         ) {
             switch id {
             case .status: statusChart
             case .flow: flowChart
-            case .types: typeChart
+            case .types: ScrollView { typeChart }
             case .activity: ScrollView { activityTable }
             case .epics: ScrollView { epicList }
             }
@@ -342,6 +438,7 @@ struct HomeDashboardView: View {
     }
 
     private var typeChart: some View {
+        VStack(alignment: .leading, spacing: 12) {
         Chart(typeCounts) { slice in
             BarMark(
                 x: .value("Count", slice.count),
@@ -353,6 +450,32 @@ struct HomeDashboardView: View {
             }
         }
         .frame(height: max(120, CGFloat(typeCounts.count) * 32))
+        typeTable
+        }
+    }
+
+    /// Open (To Do, Blocked, Review), in progress, and done counts for each type.
+    private var typeTable: some View {
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+            GridRow {
+                Text("Type")
+                Text("Open")
+                Text("In progress")
+                Text("Done")
+            }
+            .font(Appearance.base(.caption).bold())
+            .foregroundStyle(.secondary)
+            ForEach(typeCounts) { slice in
+                let typed = items.filter { $0.type == slice.type }
+                GridRow {
+                    Text(slice.type.description)
+                    Text("\(typed.filter { $0.status.isOpen && $0.status != .inProgress }.count)")
+                    Text("\(typed.filter { $0.status == .inProgress }.count)")
+                    Text("\(typed.filter { $0.status == .done }.count)")
+                }
+                .font(Appearance.base(.callout))
+            }
+        }
     }
 
     private var epicList: some View {
