@@ -23,6 +23,12 @@ struct AdminPanelView: View {
     @State private var restoreSettings = true
     @State private var restoring: WorkItem?
     @State private var archivedPrompt: ArchivedRestorePrompt?
+    /// Accounts the restore will create. The sheet asks for a password for each one.
+    @State private var accountsPrompt: AccountsRestorePrompt?
+    /// The restore waiting for the account passwords. It continues when that sheet closes.
+    @State private var resumeAfterAccounts: AccountsRestorePrompt?
+    /// Passwords the administrator set for the accounts being created. Used once by the next restore, then cleared.
+    @State private var accountPasswords: [String: String] = [:]
 
     var body: some View {
         Form {
@@ -57,11 +63,36 @@ struct AdminPanelView: View {
         .sheet(item: $restoring) { item in
             ArchiveRestoreSheet(item: item)
         }
-        .sheet(item: $archivedPrompt) { prompt in
+        // onDismiss covers Cancel and any other close. Cancel only calls dismiss(), so it never reaches onChoose.
+        // A choice has already run performRestore, which takes the passwords first, so clearing again is harmless.
+        .sheet(item: $archivedPrompt, onDismiss: { clearAccountPasswords() }) { prompt in
             RestoreArchivedSheet(fileName: prompt.url.lastPathComponent, counts: prompt.counts) { choice in
                 archivedPrompt = nil
                 performRestore(prompt.url, keepNames: prompt.keepNames, archivedAndClosed: choice)
             }
+        }
+        .sheet(item: $accountsPrompt) { prompt in
+            RestoreAccountsSheet(
+                fileName: prompt.url.lastPathComponent,
+                accounts: prompt.accounts,
+                onRestore: { passwords in
+                    accountPasswords = passwords
+                    resumeAfterAccounts = prompt
+                    accountsPrompt = nil
+                },
+                onCancel: {
+                    accountsPrompt = nil
+                    resumeAfterAccounts = nil
+                    clearAccountPasswords()
+                    message = "Restore cancelled. Nothing was changed."
+                }
+            )
+        }
+        // Runs after the accounts sheet has closed, so the archived-items sheet can open without overlapping it.
+        .onChange(of: accountsPrompt?.id) { _, newID in
+            guard newID == nil, let resume = resumeAfterAccounts else { return }
+            resumeAfterAccounts = nil
+            continueRestore(resume.url, keepNames: resume.keepNames)
         }
         .onAppear {
             purgeExpiredArchives()
@@ -78,7 +109,7 @@ struct AdminPanelView: View {
             set: { if !$0 { pendingRestore = nil } }
         )) {
             Button(pendingKeepNames ? "Restore" : "Restore as Copies") { restorePending() }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { clearAccountPasswords() }
         } message: {
             Text(restoreMessage)
         }
@@ -201,7 +232,7 @@ struct AdminPanelView: View {
         } header: {
             Text("Restore")
         } footer: {
-            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Existing projects and items are not changed or deleted. Existing accounts get the backup’s Timeline answer when it has one. Restoring app settings replaces the current ones; the current values are saved in Change History, so the replacement can be undone there. Accounts are not restored, because passwords are never in a backup.")
+            Text("Restore keeps each project's name and key when they are free on this Mac. Restore as Copies always adds “(restored)” copies. Existing projects and items are not changed or deleted. Existing accounts (same username) are skipped and not changed at all. Restoring app settings replaces the current ones; the current values are saved in Change History, so the replacement can be undone there. Accounts missing on this Mac are created, and you set a new password for each one, because passwords are never in a backup.")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -296,32 +327,60 @@ struct AdminPanelView: View {
         let settings = restoreSettings
             ? "Current app settings will be replaced by the backup's settings. You can undo this from Change History."
             : "App settings will not change."
-        return "\(file) will be added to this Mac. \(naming) \(settings) Existing projects, items, and accounts are not changed or deleted."
+        return "\(file) will be added to this Mac. \(naming) \(settings) Existing projects, items, and accounts are not changed or deleted. Accounts missing on this Mac are created, and you set a new password for each one."
     }
 
     private func restorePending() {
+        // A new restore starts with no passwords left over from an earlier one.
+        clearAccountPasswords()
         guard let url = pendingRestore else { return }
         pendingRestore = nil
         do {
-            let counts = try BackupService.archivedAndClosedCount(in: url)
-            if counts.total > 0 {
-                // Ask first. RestoreArchivedSheet picks the option, and performRestore runs the restore.
-                archivedPrompt = ArchivedRestorePrompt(url: url, counts: counts, keepNames: pendingKeepNames)
+            let missing = try BackupService.accountsToCreate(in: url, context: modelContext)
+            if !missing.isEmpty {
+                // Ask for a password for each new account first. continueRestore runs once that sheet closes.
+                accountsPrompt = AccountsRestorePrompt(url: url, accounts: missing, keepNames: pendingKeepNames)
                 return
             }
-            performRestore(url, keepNames: pendingKeepNames, archivedAndClosed: .restoreAsArchived)
+            continueRestore(url, keepNames: pendingKeepNames)
         } catch {
+            clearAccountPasswords()
             message = "Restore failed: \(error.localizedDescription)"
             refresh()
         }
     }
 
+    /// Asks about archived and OBE or Canceled items when the backup has any, then runs the restore.
+    private func continueRestore(_ url: URL, keepNames: Bool) {
+        do {
+            let counts = try BackupService.archivedAndClosedCount(in: url)
+            if counts.total > 0 {
+                // Ask first. RestoreArchivedSheet picks the option, and performRestore runs the restore.
+                archivedPrompt = ArchivedRestorePrompt(url: url, counts: counts, keepNames: keepNames)
+                return
+            }
+            performRestore(url, keepNames: keepNames, archivedAndClosed: .restoreAsArchived)
+        } catch {
+            clearAccountPasswords()
+            message = "Restore failed: \(error.localizedDescription)"
+            refresh()
+        }
+    }
+
+    /// Drops the typed account passwords. Every path that ends the restore flow without performing it calls this.
+    private func clearAccountPasswords() {
+        accountPasswords = [:]
+    }
+
     private func performRestore(_ url: URL, keepNames: Bool, archivedAndClosed: ArchivedAndClosedChoice) {
+        let passwords = accountPasswords
+        clearAccountPasswords()
         do {
             let options = RestoreOptions(
                 keepOriginalNames: keepNames,
                 restoreSettings: restoreSettings,
-                archivedAndClosedItems: archivedAndClosed
+                archivedAndClosedItems: archivedAndClosed,
+                newAccountPasswords: passwords
             )
             let report = try BackupService.restore(from: url, options: options, context: modelContext)
             message = report.summary
@@ -363,7 +422,7 @@ struct AdminPanelView: View {
     }
 
     private func refresh() {
-        backups = BackupService.backupFiles()
+        backups = BackupService.restorableBackupFiles()
         crashReports = AdminService.systemCrashReports()
     }
 }

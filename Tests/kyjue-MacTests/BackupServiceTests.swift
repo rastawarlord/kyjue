@@ -174,7 +174,7 @@ final class BackupServiceTests: XCTestCase {
         let url = try BackupService.makeBackup(context: source, selected: nil, options: BackupOptions(), defaults: defaults)
         let report = try BackupService.restore(from: url, options: RestoreOptions(), context: try TestSupport.makeContext(), defaults: TestSupport.makeDefaults(), reloadAppearance: false)
         XCTAssertEqual(report.accountsNotRestored, ["owner"])
-        XCTAssertTrue(report.summary.contains("Create them again"))
+        XCTAssertTrue(report.summary.contains("not created"))
     }
 
     func testBackupOptionsCanLeaveOutCommentsAndHistory() throws {

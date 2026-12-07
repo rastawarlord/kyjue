@@ -122,3 +122,96 @@ struct AuthCard<Content: View>: View {
         .background(Color.appGroupedBackground)
     }
 }
+
+/// A restore waiting for passwords for the accounts it will create (see RestoreAccountsSheet).
+struct AccountsRestorePrompt: Identifiable {
+    let url: URL
+    let accounts: [UserBackup]
+    let keepNames: Bool
+    var id: URL { url }
+}
+
+/// Shown during a restore for each account the backup holds that is not on this Mac. The backup has no passwords,
+/// so the administrator doing the restore sets a new one for every account that will be created.
+/// The length rule is the account role's (see AccountRole.minimumSecretLength), the same as for a new account.
+struct RestoreAccountsSheet: View {
+    let fileName: String
+    let accounts: [UserBackup]
+    let onRestore: ([String: String]) -> Void
+    let onCancel: () -> Void
+
+    @State private var entries: [String: PasswordEntry] = [:]
+
+    private struct PasswordEntry {
+        var secret = ""
+        var confirmation = ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Create accounts from \(fileName)")
+                .font(Appearance.base(.title2).bold())
+            Text("These accounts are not on this Mac. The backup holds no passwords, so set a new password for each one. Each account keeps the role it had in the backup. Restore is available when every password is valid and both entries match.")
+                .font(Appearance.base(.callout))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(accounts, id: \.username) { account in
+                        accountFields(account)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button("Cancel", role: .cancel) { onCancel() }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Create Accounts and Restore") { onRestore(passwords) }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!accounts.allSatisfy { isReady($0) })
+            }
+        }
+        .padding(24)
+        .frame(width: 480, height: 460)
+    }
+
+    private func accountFields(_ account: UserBackup) -> some View {
+        let role = AccountRole(rawValue: account.role) ?? .user
+        let entry = entries[account.username] ?? PasswordEntry()
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("\(account.username) · \(account.displayName) · \(role.description)")
+                .font(Appearance.base(.callout).bold())
+            SecureField("New password (\(role.minimumSecretLength)+ characters)", text: binding(account.username, \.secret))
+                .textContentType(.newPassword)
+            SecureField("Confirm password", text: binding(account.username, \.confirmation))
+                .textContentType(.newPassword)
+            if !entry.secret.isEmpty, entry.secret.count < role.minimumSecretLength {
+                Text("Use at least \(role.minimumSecretLength) characters.")
+                    .font(Appearance.base(.caption)).foregroundStyle(.red)
+            } else if !entry.confirmation.isEmpty, entry.secret != entry.confirmation {
+                Text("The two entries do not match.")
+                    .font(Appearance.base(.caption)).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func binding(_ username: String, _ key: WritableKeyPath<PasswordEntry, String>) -> Binding<String> {
+        Binding(
+            get: { entries[username]?[keyPath: key] ?? "" },
+            set: { entries[username, default: PasswordEntry()][keyPath: key] = $0 }
+        )
+    }
+
+    private func isReady(_ account: UserBackup) -> Bool {
+        let role = AccountRole(rawValue: account.role) ?? .user
+        let entry = entries[account.username] ?? PasswordEntry()
+        return entry.secret.count >= role.minimumSecretLength && entry.secret == entry.confirmation
+    }
+
+    /// Passwords by username, for RestoreOptions.newAccountPasswords. Only called when every account is ready.
+    private var passwords: [String: String] {
+        Dictionary(uniqueKeysWithValues: accounts.map { ($0.username, entries[$0.username]?.secret ?? "") })
+    }
+}

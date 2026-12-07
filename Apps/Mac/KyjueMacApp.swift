@@ -27,6 +27,10 @@ struct KyjueMacApp: App {
         }
         #endif
         PreviewSampleData.seedIfNeeded(in: container.mainContext)
+        // Automatic backups (AutoBackupService) use the real backup folder, so UI test runs on the temporary store skip them.
+        if !usesTemporaryStore {
+            AutoBackupService.shared.start(context: container.mainContext)
+        }
     }
 
     var body: some Scene {
@@ -36,6 +40,8 @@ struct KyjueMacApp: App {
                 .onAppear { UITestHooks.applyWindowSize() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     DiagnosticsLog.shared.recordQuit()
+                    // One automatic backup at quit. Does nothing unless the scheduler was started.
+                    AutoBackupService.shared.backUpAtQuit()
                 }
         }
         .defaultSize(width: 1280, height: 860)

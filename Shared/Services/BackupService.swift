@@ -5,8 +5,8 @@ import OSLog
 /// Full backup and recovery of Kyjue's data and app settings.
 ///
 /// Backups are JSON files in ~/Documents/kyjue-admin/backups, outside the app, so they survive a reinstall.
-/// Passwords, salts, iteration counts, and agent tokens are never written. Accounts are listed in a backup
-/// but not restored, because their passwords are not in it; the restore report names them.
+/// Passwords, salts, iteration counts, and agent tokens are never written. A restore recreates the accounts
+/// that are missing on this Mac, and the administrator doing the restore sets a new password for each one.
 @MainActor
 enum BackupService {
     static let format = "kyjue-backup"
@@ -27,6 +27,25 @@ enum BackupService {
         defaults: UserDefaults = .standard,
         now: Date = .now
     ) throws -> URL {
+        let url = try writeBackup(
+            context: context, selected: selected, options: options,
+            defaults: defaults, now: now, fileNamePrefix: filePrefix
+        )
+        try pruneBackups(keep: options.keepLatest)
+        log.info("Backup written: \(url.lastPathComponent, privacy: .public)")
+        return url
+    }
+
+    /// Writes one backup file with the given name prefix. Does not prune. Manual backups prune in `makeBackup`.
+    /// Automatic backups (AutoBackupService) use their own prefix and limit, so they never touch manual files.
+    static func writeBackup(
+        context: ModelContext,
+        selected: Project?,
+        options: BackupOptions,
+        defaults: UserDefaults = .standard,
+        now: Date = .now,
+        fileNamePrefix: String
+    ) throws -> URL {
         try AdminService.requireAdministrator()
         let all = try context.fetch(FetchDescriptor<Project>(sortBy: [SortDescriptor(\.name)]))
         let projects = options.scope == .allProjects ? all : all.filter { $0.id == selected?.id }
@@ -43,10 +62,8 @@ enum BackupService {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let url = try AdminService.folderURL(.backups)
-            .appending(path: "\(filePrefix)\(AdminService.stamp(now)).json")
+            .appending(path: "\(fileNamePrefix)\(AdminService.stamp(now)).json")
         try encoder.encode(document).write(to: url, options: .atomic)
-        try pruneBackups(keep: options.keepLatest)
-        log.info("Backup written: \(url.lastPathComponent, privacy: .public)")
         return url
     }
 
@@ -73,9 +90,12 @@ enum BackupService {
     ///   Otherwise it is added as "<name> (restored)".
     /// - App settings are written back when the backup has them and `restoreSettings` is on. They replace the
     ///   current values, which are saved first as one undoable Change History entry.
-    /// - Accounts are never created. An account in the backup that exists here (same username) gets the backup's
-    ///   Timeline OBE answer when the backup has one, and its Home card layout when the backup has one (version 4).
-    ///   The report lists the backup accounts that do not exist here.
+    /// - An account in the backup that already exists here (same username) is skipped and not changed at all. Its
+    ///   Timeline OBE answer, Home card layout, role, display name, active flag, and password stay as they are.
+    ///   Skipped accounts are counted in the report.
+    /// - An account in the backup that does not exist here is created, but only when `newAccountPasswords` has a
+    ///   password for it. The password is the one the administrator set during the restore. The backup holds no
+    ///   password. Accounts without a password are listed in the report as not created.
     /// - Archived items (and OBE or Canceled items restored as archived) whose retention has already expired are
     ///   skipped and counted in the report, so they are never purged the moment they come back.
     static func restore(
@@ -88,6 +108,9 @@ enum BackupService {
     ) throws -> RestoreReport {
         try AdminService.requireAdministrator()
         let document = try load(url)
+        // Checks every account the restore would create before anything is changed, so a bad account stops the
+        // whole restore with no settings, database, or file changes.
+        try validateAccountsToCreate(document, options: options, context: context, actor: AuthSession.shared.current)
 
         var report = RestoreReport()
         var projectIDMap: [String: String] = [:]
@@ -127,27 +150,41 @@ enum BackupService {
                 report.settingsRestored = true
             }
 
-            // Accounts are never created. An existing account with the same username takes the backup's Timeline answer.
-            // A nil answer in the backup means "not answered", so the account's current answer is left alone.
             let accountsByName = Dictionary(
                 try context.fetch(FetchDescriptor<AppUser>()).map { ($0.username, $0) },
                 uniquingKeysWith: { first, _ in first }
             )
-            // Matched by username, like the Timeline answer. A missing layout (version 3 or earlier) leaves the account's layout alone.
-            for userBackup in document.users {
-                guard let account = accountsByName[userBackup.username] else { continue }
-                if let answer = userBackup.showOBEAndCanceledOnTimeline {
-                    account.showOBEAndCanceledOnTimeline = answer
-                    report.timelineAnswersApplied += 1
-                }
-                if let layout = userBackup.cardLayoutJSON, !layout.isEmpty {
-                    account.cardLayoutJSON = layout
-                    report.cardLayoutsApplied += 1
-                }
+            // Accounts missing on this Mac are created with the password the administrator set for each one.
+            // createAccount checks the role's minimum length and the confirmation, as it does for any new account.
+            let actor = AuthSession.shared.current
+            for userBackup in document.users where accountsByName[userBackup.username] == nil {
+                guard let secret = options.newAccountPasswords[userBackup.username] else { continue }
+                // A backup file never creates an administrator (owner decision 2026-12-07).
+                guard (AccountRole(rawValue: userBackup.role) ?? .user) != .administrator else { continue }
+                let account = try AuthService.createAccount(
+                    username: userBackup.username,
+                    displayName: userBackup.displayName,
+                    role: AccountRole(rawValue: userBackup.role) ?? .user,
+                    secret: secret,
+                    confirmation: secret, // The restore sheet already checked that both entries matched.
+                    by: actor,
+                    context: context
+                )
+                account.isActive = userBackup.isActive
+                account.logoAnimationEnabled = userBackup.logoAnimationEnabled ?? true
+                account.showOBEAndCanceledOnTimeline = userBackup.showOBEAndCanceledOnTimeline
+                if let layout = userBackup.cardLayoutJSON, !layout.isEmpty { account.cardLayoutJSON = layout }
+                report.accountsCreated.append(account.username)
+            }
+            // An existing account with the same username is never changed by a restore: its Timeline answer, Home card
+            // layout, role, display name, and active flag stay as they are. It is only counted as skipped.
+            // accountsByName was read before the loop above, so accounts created in this restore are not in it.
+            for userBackup in document.users where accountsByName[userBackup.username] != nil {
+                report.accountsSkippedExisting.append(userBackup.username)
             }
             report.accountsNotRestored = document.users
                 .map(\.username)
-                .filter { accountsByName[$0] == nil }
+                .filter { accountsByName[$0] == nil && !report.accountsCreated.contains($0) }
 
             try context.save()
         } catch {
@@ -156,6 +193,15 @@ enum BackupService {
         }
         log.info("Restored \(report.projects.count) projects; settings: \(report.settingsRestored)")
         return report
+    }
+
+    /// Files the Restore list offers: manual backups and automatic backups, newest first. Changes nothing.
+    /// Pruning still uses `backupFiles()` only, so it never deletes an automatic backup.
+    static func restorableBackupFiles() -> [URL] {
+        AdminService.files(in: .backups).filter {
+            $0.pathExtension == "json"
+                && ($0.lastPathComponent.hasPrefix(filePrefix) || $0.lastPathComponent.hasPrefix(AutoBackupService.filePrefix))
+        }
     }
 
     /// Reads and checks a backup file. Used by restore and by the restore sheet's count, so both agree.
@@ -167,6 +213,46 @@ enum BackupService {
             throw AdminError.unsupportedBackup
         }
         return document
+    }
+
+    /// Checks the accounts that a restore would create, with the same rules as AuthService.createAccount: the actor
+    /// and bootstrap rules, the username rule (after trimming and lowercasing), the username being free (including
+    /// duplicates inside the file), and the role's minimum password length. Throws the first problem found.
+    /// Changes nothing. Accounts with no password in `options` are not created, so they are not checked.
+    private static func validateAccountsToCreate(
+        _ document: BackupDocument,
+        options: RestoreOptions,
+        context: ModelContext,
+        actor: AppUser?
+    ) throws {
+        let existingNames = Set(try context.fetch(FetchDescriptor<AppUser>()).map(\.username))
+        var hasAccounts = !existingNames.isEmpty
+        var namesToCreate = Set<String>()
+        for userBackup in document.users where !existingNames.contains(userBackup.username) {
+            guard let secret = options.newAccountPasswords[userBackup.username] else { continue }
+            let role = AccountRole(rawValue: userBackup.role) ?? .user
+            // A backup file never creates an administrator (owner decision 2026-12-07). Skipped entries stay in "not restored".
+            guard role != .administrator else { continue }
+            func reject(_ reason: AuthService.AuthError) -> AccountRestoreError {
+                AccountRestoreError(username: userBackup.username, reason: reason.errorDescription ?? "")
+            }
+            if hasAccounts, actor?.role.canManageAccounts != true { throw reject(.notAllowed) }
+            if !hasAccounts, role != .administrator { throw reject(.notAllowed) }
+
+            let name = userBackup.username.trimmed.lowercased()
+            guard AuthService.isValidUsername(name) else { throw reject(.invalidUsername) }
+            guard !existingNames.contains(name), !namesToCreate.contains(name) else { throw reject(.usernameTaken) }
+            guard secret.count >= role.minimumSecretLength else { throw reject(.secretTooShort(role.minimumSecretLength)) }
+            namesToCreate.insert(name)
+            hasAccounts = true
+        }
+    }
+
+    /// Accounts in a backup file whose username is not on this Mac. The restore sheet asks for a new password for each.
+    /// Changes nothing.
+    static func accountsToCreate(in url: URL, context: ModelContext) throws -> [UserBackup] {
+        let existing = Set(try context.fetch(FetchDescriptor<AppUser>()).map(\.username))
+        return try load(url).users.filter { !existing.contains($0.username) }
     }
 
     /// Counts the archived and OBE or Canceled items in a backup file. Changes nothing. Shown before a restore.
@@ -376,6 +462,9 @@ struct RestoreOptions: Sendable {
     var restoreSettings = true
     /// What happens to archived and OBE or Canceled items. Chosen in RestoreArchivedSheet; ignored when the backup has none.
     var archivedAndClosedItems: ArchivedAndClosedChoice = .restoreAsArchived
+    /// New passwords for accounts that the restore creates, keyed by username. Set in RestoreAccountsSheet by the
+    /// administrator doing the restore. An account with no entry is not created.
+    var newAccountPasswords: [String: String] = [:]
 }
 
 /// What a restore does with archived and OBE or Canceled items. The restore sheet is the only place that picks it.
@@ -400,6 +489,9 @@ struct RestoreReport: Equatable, Sendable {
     var projects: [String] = []
     var copies: [String] = []
     var settingsRestored = false
+    /// Accounts in the backup that did not exist here and were created with the password the administrator set.
+    var accountsCreated: [String] = []
+    /// Accounts in the backup that do not exist here and were not created, because no password was set for them.
     var accountsNotRestored: [String] = []
     /// Archived and OBE or Canceled items restored with the archived flag set.
     var restoredAsArchived = 0
@@ -407,10 +499,8 @@ struct RestoreReport: Equatable, Sendable {
     var skippedArchivedOrClosed = 0
     /// Archived and OBE or Canceled items left out because their retention had already expired.
     var skippedExpired = 0
-    /// Existing accounts (same username) that received the Timeline answer from the backup.
-    var timelineAnswersApplied = 0
-    /// Existing accounts (same username) that received the Home card layout from the backup.
-    var cardLayoutsApplied = 0
+    /// Accounts in the backup whose username already exists on this Mac. Skipped entirely: nothing about them is changed.
+    var accountsSkippedExisting: [String] = []
 
     var summary: String {
         var lines: [String] = []
@@ -422,16 +512,26 @@ struct RestoreReport: Equatable, Sendable {
             lines.append("Archived items skipped because their retention had expired: \(skippedExpired). They were not restored, so they were not deleted.")
         }
         lines.append(settingsRestored ? "App settings were restored." : "App settings were not restored.")
-        if timelineAnswersApplied > 0 {
-            lines.append("Timeline answers applied to existing accounts with the same username: \(timelineAnswersApplied).")
+        if !accountsSkippedExisting.isEmpty {
+            lines.append("Existing accounts skipped and left unchanged (same username on this Mac): \(accountsSkippedExisting.count) (\(accountsSkippedExisting.joined(separator: ", "))).")
         }
-        if cardLayoutsApplied > 0 {
-            lines.append("Home card layouts applied to existing accounts with the same username: \(cardLayoutsApplied).")
+        if !accountsCreated.isEmpty {
+            lines.append("Accounts created with the password you set during the restore: \(accountsCreated.joined(separator: ", ")).")
         }
         if !accountsNotRestored.isEmpty {
-            lines.append("Accounts not restored (passwords are never in a backup). Create them again in Settings → Users: \(accountsNotRestored.joined(separator: ", ")).")
+            lines.append("Accounts not created (no password was set for them): \(accountsNotRestored.joined(separator: ", ")).")
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// Raised before a restore changes anything, when an account in the backup could not be created with its password.
+struct AccountRestoreError: LocalizedError {
+    let username: String
+    let reason: String
+
+    var errorDescription: String? {
+        "Restore stopped before any change. The account \"\(username)\" cannot be created: \(reason)"
     }
 }
 
