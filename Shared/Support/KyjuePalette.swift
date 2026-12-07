@@ -11,6 +11,7 @@ enum KyjuePalette {
     static let red = Color(red: 0.90, green: 0.25, blue: 0.22)
     static let violet = Color(red: 0.49, green: 0.36, blue: 0.86)
     static let slate = Color(red: 0.50, green: 0.55, blue: 0.62)
+    static let rose = Color(red: 0.86, green: 0.36, blue: 0.58)
 }
 
 extension WorkItemStatus {
@@ -22,8 +23,8 @@ extension WorkItemStatus {
         case .inProgress: KyjuePalette.blue
         case .review: KyjuePalette.violet
         case .done: KyjuePalette.green
-        case .obe: KyjuePalette.slate
-        case .canceled: KyjuePalette.slate
+        case .obe: KyjuePalette.amber
+        case .canceled: KyjuePalette.rose
         }
     }
 }
