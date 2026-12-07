@@ -15,7 +15,6 @@ final class BackupRestoreSkipTests: XCTestCase {
         folder = try TestSupport.makeTemporaryFolder()
         AdminService.rootOverride = folder
         defaults = TestSupport.makeDefaults()
-        // XCTest runs setUp on the main thread, so the main-actor sign-in is safe here.
         try Self.signInTestAdministrator()
     }
 
