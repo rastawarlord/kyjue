@@ -67,6 +67,10 @@ struct LoginView: View {
                 .toggleStyle(.checkbox)
                 #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // Turning Remember me off forgets the saved username right away.
+                .onChange(of: rememberMe) { _, enabled in
+                    if !enabled { lastUsername = "" }
+                }
             Button("Sign In") { signIn() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
