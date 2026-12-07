@@ -12,8 +12,9 @@ enum BackupService {
     static let format = "kyjue-backup"
     /// Version 2 adds app settings, dependency links, sort order, watchers, and sprint-to-program links.
     /// Version 3 adds the archived flag on items, the Timeline OBE answer on accounts, and close statements.
-    /// Version 1 and 2 files can still be restored; the new fields are optional.
-    static let currentVersion = 3
+    /// Version 4 adds each account's Home card layout (`cardLayoutJSON`).
+    /// Version 1 to 3 files can still be restored; the new fields are optional.
+    static let currentVersion = 4
     static let filePrefix = "kyjue-backup-"
     private static let log = Logger(subsystem: "org.kyjue", category: "backup")
 
@@ -73,7 +74,8 @@ enum BackupService {
     /// - App settings are written back when the backup has them and `restoreSettings` is on. They replace the
     ///   current values, which are saved first as one undoable Change History entry.
     /// - Accounts are never created. An account in the backup that exists here (same username) gets the backup's
-    ///   Timeline OBE answer when the backup has one. The report lists the backup accounts that do not exist here.
+    ///   Timeline OBE answer when the backup has one, and its Home card layout when the backup has one (version 4).
+    ///   The report lists the backup accounts that do not exist here.
     /// - Archived items (and OBE or Canceled items restored as archived) whose retention has already expired are
     ///   skipped and counted in the report, so they are never purged the moment they come back.
     static func restore(
@@ -131,11 +133,17 @@ enum BackupService {
                 try context.fetch(FetchDescriptor<AppUser>()).map { ($0.username, $0) },
                 uniquingKeysWith: { first, _ in first }
             )
+            // Matched by username, like the Timeline answer. A missing layout (version 3 or earlier) leaves the account's layout alone.
             for userBackup in document.users {
-                guard let account = accountsByName[userBackup.username],
-                      let answer = userBackup.showOBEAndCanceledOnTimeline else { continue }
-                account.showOBEAndCanceledOnTimeline = answer
-                report.timelineAnswersApplied += 1
+                guard let account = accountsByName[userBackup.username] else { continue }
+                if let answer = userBackup.showOBEAndCanceledOnTimeline {
+                    account.showOBEAndCanceledOnTimeline = answer
+                    report.timelineAnswersApplied += 1
+                }
+                if let layout = userBackup.cardLayoutJSON, !layout.isEmpty {
+                    account.cardLayoutJSON = layout
+                    report.cardLayoutsApplied += 1
+                }
             }
             report.accountsNotRestored = document.users
                 .map(\.username)
@@ -401,6 +409,8 @@ struct RestoreReport: Equatable, Sendable {
     var skippedExpired = 0
     /// Existing accounts (same username) that received the Timeline answer from the backup.
     var timelineAnswersApplied = 0
+    /// Existing accounts (same username) that received the Home card layout from the backup.
+    var cardLayoutsApplied = 0
 
     var summary: String {
         var lines: [String] = []
@@ -414,6 +424,9 @@ struct RestoreReport: Equatable, Sendable {
         lines.append(settingsRestored ? "App settings were restored." : "App settings were not restored.")
         if timelineAnswersApplied > 0 {
             lines.append("Timeline answers applied to existing accounts with the same username: \(timelineAnswersApplied).")
+        }
+        if cardLayoutsApplied > 0 {
+            lines.append("Home card layouts applied to existing accounts with the same username: \(cardLayoutsApplied).")
         }
         if !accountsNotRestored.isEmpty {
             lines.append("Accounts not restored (passwords are never in a backup). Create them again in Settings → Users: \(accountsNotRestored.joined(separator: ", ")).")
@@ -681,6 +694,9 @@ struct UserBackup: Codable {
     /// Version 3 and later. The account's answer to the Timeline question about OBE and Canceled items.
     /// nil means not answered yet. Restore applies a non-nil answer to the existing account with the same username.
     let showOBEAndCanceledOnTimeline: Bool?
+    /// Version 4 and later. The account's Home card layout as JSON (see HomeCardLayout). nil or empty means not captured
+    /// (the default layout). Restore sets it on the existing account with the same username.
+    let cardLayoutJSON: String?
 
     init(_ user: AppUser) {
         username = user.username
@@ -690,5 +706,6 @@ struct UserBackup: Codable {
         createdAt = user.createdAt
         logoAnimationEnabled = user.logoAnimationEnabled
         showOBEAndCanceledOnTimeline = user.showOBEAndCanceledOnTimeline
+        cardLayoutJSON = user.cardLayoutJSON.isEmpty ? nil : user.cardLayoutJSON
     }
 }
