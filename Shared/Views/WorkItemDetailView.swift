@@ -96,6 +96,11 @@ struct WorkItemDetailView: View {
                 )) {
                     ForEach(WorkItemStatus.allCases) { Text($0.description).tag($0) }
                 }
+                if BugPersistenceRules.breaches(item) {
+                    Label("Past its PI. Convert to a feature request.", systemImage: "calendar.badge.exclamationmark")
+                        .font(Appearance.base(.caption))
+                        .foregroundStyle(.orange)
+                }
                 if !WorkItemRules.missingForDone(item).isEmpty {
                     Label("Required before Done: \(WorkItemRules.missingForDone(item).joined(separator: ", "))", systemImage: "exclamationmark.triangle")
                         .font(Appearance.base(.caption))
