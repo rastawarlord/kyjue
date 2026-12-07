@@ -116,6 +116,7 @@ struct ProjectPicker: View {
                 .fill(isSelected ? KyjuePalette.blue.opacity(0.12) : Color.clear)
         )
         .accessibilityLabel("\(project.name), key \(project.key)")
+        .accessibilityIdentifier("project-row-\(project.key)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -138,6 +139,7 @@ struct ProjectPicker: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .contentShape(Rectangle())
+                .accessibilityIdentifier("project-picker-new")
         }
         .buttonStyle(.plain)
     }

@@ -352,6 +352,7 @@ struct MainNavigationView: View {
                 Label(selectedProject?.name ?? "Projects", systemImage: "square.stack.3d.up")
             }
             .help("Switch project (⌘K)")
+            .accessibilityIdentifier("project-switcher")
             .popover(isPresented: $projectPickerOpen, arrowEdge: .bottom) {
                 ProjectPicker(
                     isPresented: $projectPickerOpen,
