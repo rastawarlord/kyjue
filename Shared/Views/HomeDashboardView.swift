@@ -310,13 +310,9 @@ struct HomeDashboardView: View {
             )
             .foregroundStyle(by: .value("Status", slice.status.description))
         }
-        .chartForegroundStyleScale([
-            WorkItemStatus.todo.description: WorkItemStatus.todo.tint,
-            WorkItemStatus.blocked.description: WorkItemStatus.blocked.tint,
-            WorkItemStatus.inProgress.description: WorkItemStatus.inProgress.tint,
-            WorkItemStatus.review.description: WorkItemStatus.review.tint,
-            WorkItemStatus.done.description: WorkItemStatus.done.tint
-        ])
+        // Every status needs a color. Charts traps when a value has no entry in the scale.
+        .chartForegroundStyleScale(domain: WorkItemStatus.allCases.map(\.description),
+                                   range: WorkItemStatus.allCases.map(\.tint))
         .frame(height: 180)
     }
 
