@@ -11,6 +11,8 @@ cd "$REPO"
 # Stop the build if the admin panel's security rules have been removed from the source.
 python3 "$REPO/scripts/check_admin_security.py" || { echo "Build stopped: admin security check failed."; exit 1; }
 xcodegen generate >/dev/null
+# Clean first, so a test bundle built without code signing is never copied into the app.
+xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac -destination 'generic/platform=macOS' clean >/dev/null 2>&1 || true
 xcodebuild -project Kyjue.xcodeproj -scheme kyjue-Mac -destination 'generic/platform=macOS' build > "$OUT.build.log" 2>&1 || {
   echo "Build failed. See $OUT.build.log"; grep -E "error:" "$OUT.build.log" | sort -u | head -20; exit 1; }
 
