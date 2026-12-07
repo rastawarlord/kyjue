@@ -102,7 +102,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | ID | Item | Status | Evidence | Note |
 |---|---|---|---|---|
 | 3.1 | Home lists the current project name and key | PASS | S | Seen 2026-12-06 after build: header shows the project name and the key KJU. |
-| 3.2 | Home shows open, in-progress, and done counts per type | WIP | F | Table of open, in progress, and done counts per type is built below the type bars (inside the scrolling card). Not yet checked on screen after scroll. |
+| 3.2 | Home shows open, in-progress, and done counts per type | WIP | S | Checked 2026-12-07 by temp UI test testTask32WorkItemTypesTableAfterScroll (run deleted afterwards). After scrolling the card, the text dump gives rows Epic 0/1/0, Story 0/1/1, Task 1/0/0, Bug 1/0/0, Sub-task 0/1/0, Change Request 0/0/1, Job 1/0/0 (Open/In progress/Done). Rows sum to 8, matching the "Total Tickets" tile. Screenshots task32-before-scroll and task32-after-scroll. WIP because the header row (Type, Open, In progress, Done) scrolls out of the card, so the header and rows are never visible together. The Epic row is clipped at the top, and the Change Request Done value is hidden under a tooltip in the screenshot. Bars checked on screen only for Epic, Story, Task, and Bug. |
 | 3.3 | Home shows the active sprint with progress | PASS | F | Seen 2026-12-06 after build: strip shows "Sprint 1: 0 of 1 done, 8 days left". |
 | 3.4 | Home shows the recent projects for the signed-in account | WIP | F | Recent projects list is built (ProjectRecents, up to 3). Seen empty ("None yet"); needs a check with recents recorded. |
 | 3.5 | Home shows change requests waiting for approval | PASS | F | Seen 2026-12-06 after build: strip shows "Waiting for approval (0)" and "Nothing waiting". |
@@ -121,7 +121,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 3.18 | Card "Done this week" renamed "Completed Tickets" | PASS | S | Seen: "Completed Tickets". |
 | 3.19 | Card "Work by Type" renamed "Work Items Types" | PASS | S | Seen: "Work Items Types". |
 | 3.20 | "Due in the Next 14 Days" card removed | PASS | S | Seen: no "Due in the Next 14 Days" card. |
-| 3.21 | Recent Activity card moved to the spot the due card held | WIP | F | Default layout places it in row 2 (HomeCardLayout.swift:56). Former spot needs a screen check. |
+| 3.21 | Recent Activity card moved to the spot the due card held | PASS | S | Verified 2026-12-07 by temp UI test testTask321RecentActivityPlacement (run deleted afterwards): Recent Activity frame x=963, y=651 (row 2, right side); Work Items Types x=347, y=651 (row 2, left); Status Overview and Created vs Resolved in row 1. No "Due Soon" card exists (Due Soon: exists=false). Screenshot task321-home (PNG 01A06670-A541-46AB-B249-6B66303F5F90.png). "Due soon" is a stat tile in the overview strip, not a card. |
 | 3.22 | Epic Progress card spans the full width of the screen | PASS | S | Seen: Epic Progress spans the full width. |
 | 3.23 | Recent Activity title is centred, bold, yellow, and larger than the messages | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
 | 3.26 | Recent Activity title size is editable in Settings → Appearance (14 to 36 pt, default 20) | CANCELLED | U | Cancelled by the user 2026-12-06: no yellow Recent Activity title, and no size or colour controls for it. Bug and warning yellow stays. |
@@ -156,7 +156,7 @@ Goal: "I want to do each menu before Timeline and then finish there." Home comes
 | 4.7 | Swimlanes: group by epic, type, assignee, or priority | PASS | S | Seen 2026-12-06: By Epic, By Type, By Priority, By Assignee all regroup the cards. Confirmed by the user: unassigned cards stay under Unassigned and move to a person or AI agent once assigned. Open: the "AC" badge on unassigned cards is still unexplained. |
 | 4.8 | Card shows key, summary, type, priority, assignee | WIP | S | Seen 2026-12-06: key, type icon, summary, and assignee badge show. Priority shows only as the card edge colour, not as text. Decide whether text is needed. |
 | 4.9 | Drag a card between columns | PASS | U | Confirmed by the user 2026-12-06: drag and drop works as intended. Also confirmed: In Progress shows "Max 3" as a warning only, not a hard limit. |
-| 4.10 | Done column is never clipped when the window is narrow | NOT TRIED | | Earlier fix (min width 200) not confirmed on screen. |
+| 4.10 | Done column is never clipped when the window is narrow | PASS | T | BoardResizeUITests: Executed 4 tests, 0 failures (0 unexpected), run 2026-12-07 (log 2.log, 111.7 s). Tests check the Done column ends at the board's right edge and each column is at least 200 pt, at widths 1100, 1400, 1500, 1700 and 1800 pt. Narrowest width tested is 1100 pt; widths below 1100 pt are not covered. |
 | 4.11 | Board title is editable and saved | NOT TRIED | | `kyjue.boardTitle`. |
 | 4.12 | Empty column shows a clear message | PASS | S | Seen 2026-12-06: empty Review column shows "Nothing in Review yet". |
 | 4.13 | Board works in light, dark, and high contrast | NOT TRIED | | |
