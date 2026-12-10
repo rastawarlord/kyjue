@@ -6,11 +6,12 @@ import XCTest
 final class BoardResizeUITests: XCTestCase {
     private let statuses = ["todo", "blocked", "inProgress", "review", "done"]
     private let laneTitleWidth: CGFloat = 220
-    private let minColumnWidth: CGFloat = 260
+    private let minColumnWidth: CGFloat = 200  // Fit style minimum (BoardWidthStyle.fit)
 
     private func launchBoard(width: Int, height: Int) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-kyjueUITestMode", "YES", "-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)"]
+        // Pin the Fit style (200 pt minimum), which is the app's default, so the test checks the default layout.
+        app.launchArguments = ["-kyjueUITestMode", "YES", "-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)", "-kyjue.boardWidthStyle", "fit"]
         app.launch()
         app.activate()
         _ = app.windows.firstMatch.waitForExistence(timeout: 15)
