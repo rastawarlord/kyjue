@@ -59,6 +59,19 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
+  # Debug driver for the iPad app (signs in as the test admin and records the screen)
+  kyjue-iPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests/kyjue-iPadUITests
+    dependencies:
+      - target: kyjue-iPad
+    settings:
+      base:
+        TEST_TARGET_NAME: kyjue-iPad
+
   # Native macOS app
   kyjue-Mac:
     type: application
@@ -133,6 +146,9 @@ schemes:
     build:
       targets:
         kyjue-iPad: all
+    test:
+      targets:
+        - kyjue-iPadUITests
   kyjue-Mac:
     build:
       targets:

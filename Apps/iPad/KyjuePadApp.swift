@@ -14,6 +14,9 @@ struct KyjuePadApp: App {
             fatalError("Could not create ModelContainer: \(error)")
         }
         PreviewSampleData.seedIfNeeded(in: container.mainContext, name: "Kyjue iPad")
+        #if DEBUG
+        if UITestMode.isEnabled { UITestMode.seedAdministrator(in: container.mainContext) }
+        #endif
     }
 
     var body: some Scene {
