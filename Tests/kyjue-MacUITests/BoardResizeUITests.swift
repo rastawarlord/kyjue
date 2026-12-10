@@ -10,11 +10,26 @@ final class BoardResizeUITests: XCTestCase {
 
     private func launchBoard(width: Int, height: Int) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)"]
+        app.launchArguments = ["-kyjueUITestMode", "YES", "-kyjueStartSection", "board", "-kyjueWindowSize", "\(width)x\(height)"]
         app.launch()
         app.activate()
         _ = app.windows.firstMatch.waitForExistence(timeout: 15)
+        signIn(app)
         return app
+    }
+
+    /// Signs in through the real login screen with the debug-only test administrator.
+    private func signIn(_ app: XCUIApplication) {
+        let username = app.textFields["Username"]
+        guard username.waitForExistence(timeout: 15) else { return }
+        username.click()
+        app.typeKey("a", modifierFlags: .command)
+        username.typeText("uitest-admin")
+        let password = app.secureTextFields["Password or access token"]
+        password.click()
+        password.typeText("UITest-Pass-2026")
+        app.buttons["Sign In"].click()
+        _ = username.waitForNonExistence(timeout: 15)
     }
 
     private func header(_ app: XCUIApplication, _ status: String) -> XCUIElement {

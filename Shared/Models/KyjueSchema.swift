@@ -10,6 +10,14 @@ enum KyjueSchema {
     ]
 
     static func makeContainer() throws -> ModelContainer {
-        try ModelContainer(for: Schema(models))
+        #if DEBUG
+        if UITestMode.isEnabled {
+            return try ModelContainer(
+                for: Schema(models),
+                configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+            )
+        }
+        #endif
+        return try ModelContainer(for: Schema(models))
     }
 }
