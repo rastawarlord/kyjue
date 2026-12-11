@@ -5,13 +5,16 @@ import SwiftData
 @MainActor
 final class AdminServiceTests: XCTestCase {
     private var folder: URL!
+    private var previousUserName: String?
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         folder = try TestSupport.makeTemporaryFolder()
         AdminService.rootOverride = folder
+        previousUserName = TestSupport.beginAdministratorSession()
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
+        TestSupport.endAdministratorSession(restoring: previousUserName)
         AdminService.rootOverride = nil
         try? FileManager.default.removeItem(at: folder)
     }

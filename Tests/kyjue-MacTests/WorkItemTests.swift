@@ -181,10 +181,12 @@ final class WorkItemTests: XCTestCase {
         XCTAssertTrue(WorkItemRules.missingForCreate(type: .subtask, acceptanceCriteria: "", parent: task).isEmpty)
     }
 
-    func testLongTextLimitIsTenThousandCharactersExactly() throws {
-        let (context, project) = try makeFixture()
-        XCTAssertTrue(WorkItemRules.fitsLongText(String(repeating: "a", count: 10_000)))
-        XCTAssertFalse(WorkItemRules.fitsLongText(String(repeating: "a", count: 10_001)))
+    func testLongTextRejectsMoreThanFifteenThousandWordsOrTwoHundredThousandCharacters() {
+        let fifteenThousandWords = Array(repeating: "word", count: 15_000).joined(separator: " ")
+        XCTAssertTrue(WorkItemRules.fitsLongText(fifteenThousandWords))
+        XCTAssertFalse(WorkItemRules.fitsLongText(fifteenThousandWords + " extra"))
+        XCTAssertTrue(WorkItemRules.fitsLongText(String(repeating: "a", count: 200_000)))
+        XCTAssertFalse(WorkItemRules.fitsLongText(String(repeating: "a", count: 200_001)))
     }
 
     func testDoneBlockedMessageNamesTheItemAndMissingFields() throws {
